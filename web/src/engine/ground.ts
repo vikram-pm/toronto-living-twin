@@ -18,7 +18,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform vec3 uCar3D; uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -64,7 +64,7 @@ void main(){
     emit+=lc*lum*k*uLamps*.8*(alb+.12);
   } else if(uLamps>.01&&(m==27||m==16||m==17||m==19||m==20||m==11)) emit+=vec3(1.,.75,.5)*alb*uLamps*(m==19?.22:m==27?.09:.045);
   ${'' /* representative traffic: simulated, density follows observed/typical conditions */}
-  if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.){
+  if(uTrafficOn>.5&&m>=30&&m<=32&&vInfo<250.&&distance(vW.xz,uCar3D.xy)>uCar3D.z){
     float n=max(1.,floor(mod(vInfo,16.)+.5)), one=step(15.5,mod(vInfo,32.)), hw=vW8*.5, lw=(hw*2.-(m==32?2.4:m==31?1.6:2.))/n, d=vAcross*hw+lw*n*.5, ln=floor(d/lw);
     if(ln>=0.&&ln<n){
       float dir=one>.5?1.:(ln>=n*.5?1.:-1.); float spd=(m==32?24.:m==31?10.:7.5)*(.9+.2*h11(ln+3.)); float gap=m==32?42.:m==31?38.:74.;

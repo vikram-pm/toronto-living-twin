@@ -4,6 +4,7 @@ import { groundMaterial } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
+import { roadRuns, type RoadTile } from './roads.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 
 export interface CityMeta {
@@ -36,6 +37,8 @@ export class City {
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') };
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
   quality = 1; showTrees = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
+  /** lane centrelines of loaded ground tiles, for the 3D traffic */
+  roads = new Map<string, RoadTile>();
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
@@ -88,7 +91,7 @@ export class City {
     if (t.kind === 'g') {
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
-      if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
+      if (s.op) { try { this.roads.set(t.key, { cx: t.cx, cz: t.cz, runs: roadRuns(s.op, s.oa, t.cx, t.cz) }); } catch { /* traffic is optional */ } add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
@@ -170,7 +173,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; this.roads.delete(t.key); }
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   pick(ray: THREE.Ray): { id: string; name: string; x: number; z: number; base: number; top: number; box: [number, number, number, number]; point: THREE.Vector3 } | null {

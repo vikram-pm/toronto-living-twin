@@ -24,6 +24,28 @@ class B {
   }
   flat(pts: number[][], th: number, hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); const D = (q: number[]) => [q[0], q[1] - th, q[2]]; this.tri(D(pts[0]), D(pts[i]), D(pts[i + 1]), c, tint, 0); } return this; }
   fin(pts: number[][], hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i], pts[i + 1], c, tint, 0); this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); } return this; }
+  /** triangle flipped if needed so its normal faces `out` */
+  triO(a: number[], b: number[], c: number[], out: number[], hex: string, tint = 0, glow = 0) {
+    const k = new THREE.Color(hex), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) this.tri(a, c, b, [k.r, k.g, k.b], tint, glow); else this.tri(a, b, c, [k.r, k.g, k.b], tint, glow); return this;
+  }
+  /** side profile [z, y][] (convex) extruded across X; `ins` narrows each point's half-width (tumblehome) */
+  prism(pts: [number, number, number?][], w: number, hex: string, tint = 0, glow = 0, x0 = 0) {
+    const n = pts.length, cz = pts.reduce((s, p) => s + p[0], 0) / n, cy = pts.reduce((s, p) => s + p[1], 0) / n, P = (i: number, s: number) => [x0 + s * (w / 2 - (pts[i][2] ?? 0)), pts[i][1], pts[i][0]];
+    for (const s of [-1, 1]) for (let i = 1; i < n - 1; i++) this.triO(P(0, s), P(i, s), P(i + 1, s), [s, 0, 0], hex, tint, glow);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, o = [0, (pts[i][1] + pts[j][1]) / 2 - cy, (pts[i][0] + pts[j][0]) / 2 - cz]; this.triO(P(i, -1), P(i, 1), P(j, 1), o, hex, tint, glow); this.triO(P(i, -1), P(j, 1), P(j, -1), o, hex, tint, glow); }
+    return this;
+  }
+  /** wheel: tyre and hub, axle along X */
+  wheel(x: number, z: number, r: number, w: number) {
+    const seg = 10, P = (a: number, rr: number, xx: number) => [xx, r + Math.cos(a) * rr, z + Math.sin(a) * rr];
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, xo = x + Math.sign(x) * w / 2, xi = x - Math.sign(x) * w / 2, m = (a0 + a1) / 2;
+      this.triO(P(a0, r, xo), P(a1, r, xo), P(a1, r, xi), [0, Math.cos(m), Math.sin(m)], '#151515').triO(P(a0, r, xo), P(a1, r, xi), P(a0, r, xi), [0, Math.cos(m), Math.sin(m)], '#151515');
+      this.triO([xo, r, z], P(a0, r, xo), P(a1, r, xo), [Math.sign(x), 0, 0], i % 2 ? '#2a2a2a' : '#1c1c1c'); this.triO([xo + Math.sign(x) * 0.005, r, z], P(a0, r * 0.62, xo + Math.sign(x) * 0.005), P(a1, r * 0.62, xo + Math.sign(x) * 0.005), [Math.sign(x), 0, 0], '#9ea3a8');
+    }
+    return this;
+  }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.computeBoundingBox(); return g; }
 }
 const glass = '#20262c', dark = '#2b2d30', steel = '#b9bec2', white = '#f1efe9';
@@ -58,11 +80,46 @@ function boat() { const b = new B(); hull(b, 20, 6, 2, '#f0ede4', 0.35); b.box(0
 function fishing() { const b = new B(); hull(b, 24, 7, 2.6, '#2d5f6e', 0.3); b.box(0, 2.6, -4, 4.6, 3.4, 6, '#efe9dc').box(0, 4.2, -4.2, 4.7, 1.1, 5.7, glass, { glow: 1 }); for (const s of [-2.4, 2.4]) b.box(s, 2.6, 6, 0.3, 8, 0.3, '#c9b27a'); b.box(0, 10.2, 6, 5.2, 0.3, 0.3, '#c9b27a'); b.box(0, 6, -4, 0.25, 6, 0.25, '#ddd').box(0, 12, -4, 0.6, 0.6, 0.6, '#fff', { glow: 6 }); return b; }
 function heli() { const b = new B(); b.tube(0, [[-5, 0.2, 2], [-4, 1.1, 2.1], [-1.5, 1.5, 2.4], [1.5, 1.3, 2.5], [3, 0.5, 2.9], [8, 0.18, 3.2]], 8, (i) => (i === 1 ? glass : '#e7e4dc'), { tint: (i) => (i > 2 ? 0.8 : 0.2) }); b.fin([[0, 3.1, 6.8], [0, 4.8, 8], [0, 4.8, 8.6], [0, 2.8, 8.2]], '#ddd', 1); b.box(0, 3.8, 0, 0.4, 0.8, 0.4, dark); b.box(0, 4.5, 0, 0.35, 0.1, 13.5, '#50555a').box(0, 4.5, 0, 13.5, 0.1, 0.35, '#50555a'); for (const s of [-1.1, 1.1]) b.box(s, 0.2, -0.5, 0.2, 0.2, 5.5, dark).box(s, 0.3, -1.5, 0.15, 0.9, 0.15, dark).box(s, 0.3, 1, 0.15, 0.9, 0.15, dark); b.box(0, 1.1, 0, 0.5, 0.3, 0.5, '#f33', { glow: 6 }); return b; }
 function ga() { const b = new B(); b.tube(0, [[-4, 0.25, 1.4], [-3.6, 0.6, 1.5], [-1, 0.75, 1.8], [1, 0.55, 1.8], [4.2, 0.14, 1.9]], 7, white, { tint: (i) => (i > 1 ? 0.5 : 0) }); for (const s of [-1, 1]) b.flat(s > 0 ? [[0, 2.5, -1.3], [0, 2.5, 0.3], [5.4, 2.7, 0.2], [5.4, 2.7, -1]] : [[0, 2.5, -1.3], [-5.4, 2.7, -1], [-5.4, 2.7, 0.2], [0, 2.5, 0.3]], 0.15, '#e8e6df'); b.flat([[-1.7, 2, 3.4], [-1.7, 2, 4.2], [1.7, 2, 4.2], [1.7, 2, 3.4]], 0.1, '#e8e6df'); b.fin([[0, 1.9, 3], [0, 3.4, 4], [0, 3.4, 4.4], [0, 1.9, 4.3]], white, 1); b.box(0, 1.35, -4.1, 1.9, 0.1, 0.1, dark); b.box(0, 2.8, 0, 0.3, 0.2, 0.3, '#f33', { glow: 6 }); return b; }
+/** Cars: body below the beltline takes the instance colour; glass greenhouse; roof; lamps; four wheels. Forward is -Z. */
+type CarSpec = { L: number; W: number; body: [number, number, number?][]; cabin: [number, number, number?][]; roof?: [number, number, number?][]; wr: number; wb: number; lampY: number; cw?: number; extra?: (b: B) => void };
+function car(c: CarSpec) {
+  const b = new B(), { L, W } = c, h = L / 2;
+  b.prism(c.body, W, '#ffffff', 1); b.prism(c.cabin, c.cw ?? W - 0.04, glass); if (c.roof) b.prism(c.roof, W - 0.1, '#ffffff', 1);
+  b.box(0, 0.2, 0, W * 0.92, 0.18, L * 0.9, '#1d1e20');
+  for (const s of [-1, 1]) { b.box(s * W * 0.36, c.lampY, -h - 0.01, W * 0.22, 0.12, 0.06, '#fff', { glow: 2 }); b.box(s * W * 0.38, c.lampY + 0.02, h + 0.01, W * 0.18, 0.12, 0.06, '#a00', { glow: 3 }); b.box(s * (W / 2 + 0.06), c.lampY + 0.32, -h * 0.42, 0.12, 0.08, 0.18, '#222'); }
+  b.box(0, c.lampY - 0.17, -h - 0.02, W * 0.5, 0.14, 0.05, '#18191b');
+  for (const x of [-1, 1]) for (const z of [-c.wb / 2, c.wb / 2]) b.wheel(x * (W / 2 - 0.12), z, c.wr, 0.24);
+  c.extra?.(b); return b;
+}
+const sedan = () => car({ L: 4.75, W: 1.84, wr: 0.33, wb: 2.8, lampY: 0.72,
+  body: [[-2.375, 0.3], [2.375, 0.3], [2.39, 0.62], [2.3, 0.86], [1.65, 0.98], [-1.55, 0.96], [-2.33, 0.82], [-2.4, 0.56]],
+  cabin: [[-1.6, 0.96, 0.03], [1.65, 0.98, 0.03], [1.0, 1.38, 0.17], [-0.35, 1.42, 0.17]], roof: [[-0.42, 1.4, 0.18], [1.05, 1.36, 0.18], [0.95, 1.43, 0.2], [-0.3, 1.46, 0.2]] });
+const hatch = () => car({ L: 4.25, W: 1.78, wr: 0.32, wb: 2.6, lampY: 0.75,
+  body: [[-2.125, 0.3], [2.125, 0.3], [2.14, 0.7], [2.08, 0.95], [-1.4, 0.97], [-2.1, 0.84], [-2.15, 0.56]],
+  cabin: [[-1.45, 0.97, 0.03], [2.06, 0.95, 0.03], [1.9, 1.42, 0.15], [-0.15, 1.47, 0.16]], roof: [[-0.2, 1.45, 0.17], [1.9, 1.4, 0.17], [1.85, 1.48, 0.19], [-0.1, 1.51, 0.19]] });
+const suv = () => car({ L: 4.85, W: 1.94, wr: 0.38, wb: 2.85, lampY: 0.92,
+  body: [[-2.425, 0.38], [2.425, 0.38], [2.44, 0.84], [2.38, 1.12], [-1.45, 1.16], [-2.38, 1.02], [-2.45, 0.68]],
+  cabin: [[-1.5, 1.16, 0.03], [2.38, 1.12, 0.03], [2.25, 1.72, 0.14], [-0.55, 1.76, 0.15]], roof: [[-0.6, 1.74, 0.16], [2.25, 1.7, 0.16], [2.2, 1.78, 0.18], [-0.5, 1.81, 0.18]],
+  extra: (b) => { for (const s of [-0.7, 0.7]) b.box(s, 1.8, 0.8, 0.06, 0.05, 2.2, '#2a2b2d'); } });
+const pickup = () => car({ L: 5.6, W: 2.0, wr: 0.4, wb: 3.6, lampY: 0.98,
+  body: [[-2.8, 0.4], [2.8, 0.4], [2.8, 1.18], [-2.0, 1.2], [-2.8, 1.12], [-2.84, 0.7]],
+  cabin: [[-1.95, 1.2, 0.03], [0.55, 1.2, 0.03], [0.45, 1.86, 0.12], [-1.2, 1.88, 0.13]], roof: [[-1.25, 1.86, 0.14], [0.47, 1.84, 0.14], [0.45, 1.92, 0.16], [-1.15, 1.94, 0.16]],
+  extra: (b) => { b.box(0, 1.18, 1.68, 1.76, 0.02, 2.2, '#2a2b2d'); b.box(0, 0.42, 1.68, 0.08, 0.02, 0.08, '#111'); } });
+const van = () => car({ L: 5.4, W: 2.0, wr: 0.36, wb: 3.4, lampY: 0.95, cw: 2.03,
+  body: [[-2.74, 0.36], [2.7, 0.36], [2.7, 2.3], [-1.55, 2.32], [-2.6, 1.2], [-2.74, 0.95]],
+  cabin: [[-2.64, 1.18, 0.02], [-1.0, 1.2, 0.02], [-1.0, 2.07, 0.03], [-1.79, 2.08, 0.03]] });
+const truck = () => { const b = car({ L: 8.2, W: 2.45, wr: 0.48, wb: 4.6, lampY: 1.0, cw: 2.47,
+  body: [[-4.1, 0.5], [-1.9, 0.5], [-1.9, 2.75], [-3.2, 2.78], [-4.05, 2.1], [-4.15, 0.9]],
+  cabin: [[-4.15, 1.55], [-3.0, 1.55], [-3.0, 2.5], [-3.53, 2.53], [-4.1, 2.1]] });
+  b.box(0, 0.65, 1.15, 2.45, 3.0, 6.0, '#eeece6'); b.box(0, 0.5, 1.15, 0.9, 0.2, 6, '#222'); return b; };
+const taxi = () => { const b = sedan(); b.box(0, 1.45, 0.1, 0.55, 0.16, 0.24, '#f3c02a', { glow: 1 }); return b; };
+
 export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> = Object.fromEntries(Object.entries({
   subway: [railcar(20, 3, 3.7, '#c9cccd', 'stripe'), 20], trolley: [railcar(21, 2.65, 3.6, '#ffffff', 'full', '#dfe0dc'), 21], coach: [railcar(25.5, 3.1, 4.7, '#b4b8ba', 'stripe'), 25.5],
   loco: [(() => { const b = new B(); b.box(0, 0.4, 0, 2.7, 1, 17.5, dark); b.box(0, 1.3, 0.8, 3.05, 3.1, 16, '#b9b6c2', { tint: 0.55 }); b.box(0, 1.3, -8.2, 3.05, 2.4, 2.4, '#80276C', { tint: 0.6, tz: 0.5, dz: 0.5 }); b.box(0, 3, -7.2, 2.8, 0.9, 1.2, glass); b.box(0, 4.4, 2, 1.8, 0.4, 8, '#6f6f73'); for (const s of [-0.9, 0.9]) b.box(s, 1.6, -9.4, 0.4, 0.3, 0.2, '#fff', { glow: 2 }); return b; })(), 18.5],
   bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
+  sedan: [sedan(), 4.75], hatch: [hatch(), 4.25], suv: [suv(), 4.85], pickup: [pickup(), 5.6], van: [van(), 5.4], truck: [truck(), 8.2], taxi: [taxi(), 4.75],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 

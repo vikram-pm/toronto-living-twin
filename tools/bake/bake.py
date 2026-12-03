@@ -547,6 +547,16 @@ def cn_parts(z0):
     P.append(('structure', 0, ring_stack([(circle(r, 12), z0 + z) for z, r in [(457, 3.8), (500, 2.6), (535, 1.4), (553, 0.5)]])))
     return P
 
+# Towers finished after the footprint and LiDAR surveys: open data still has them as low-rise boxes.
+# (lon, lat, height m, podium m, name) - heights from the City's planning records.
+TALL = [(-79.39246, 43.70780, 111.9, 14.0, 'The Eglinton')]   # 125 Redpath Ave / 161 Eglinton Ave E, 34 storeys
+TALLXY = [(float(fwd(lo, la)[0]), float(fwd(lo, la)[1]), h, pod, nm) for lo, la, h, pod, nm in TALL]
+def tall_fix(g):
+    b = g.bounds
+    for x, n, h, pod, nm in TALLXY:
+        if b[0] - 10 <= x <= b[2] + 10 and b[1] - 10 <= n <= b[3] + 10 and g.distance(shapely.points(x, n)) < 8: return h, pod, nm
+    return None
+
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     mask = np.zeros((520, 520), bool); T = Affine(2, 0, x0 - 20, 0, -2, n0 + TILE + 20)
@@ -621,6 +631,8 @@ def building_tile(tx, ty):
                 if len(cq): h = max(CB[j][1] for j in cq)
                 elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
             if h is None: h = 3.2 if BAREA[k] < 40 else 7.5 if BAREA[k] < 400 else 8; est = True
+            fx = tall_fix(g)
+            if fx: h = fx[0]; name = name or fx[2]
             h = float(np.clip(h, 2.4, 600)); r = rnd01(x, n); parts_ = list(polys(g))  # 600 m cap: First Canadian Place 298 m, CN Tower 553 m
             for p in parts_:
                 c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n) if tx > -14 else '', h, area, cls or '', sub or '', r)]; o = obb(p)
@@ -637,6 +649,11 @@ def building_tile(tx, ty):
                 else:
                     ps = p.simplify(0.35)
                     if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
+                    if fx and area > 1400:   # podium on the whole lot, tower on a ~900 m2 floorplate
+                        q, d = p, 1.0
+                        while q.area > 900 and d < 40: q = max(polys(p.buffer(-d, join_style=2)), key=lambda e: e.area, default=p); d += 1.0
+                        v, t = extrude(ps, z0, z0 + fx[1]); B.add(v, z0, sty, r, t, z0 + fx[1], ox, on)
+                        v, t = extrude(q, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on); emit_mid(q, z0, z0 + h, sty, r); continue
                     v, t = extrude(ps, z0, z0 + h); B.add(v, z0, sty, r, t, z0 + h, ox, on)
                     if h > 18 and area > 250:   # plant room
                         q = p.buffer(-max(3, math.sqrt(area) * .2)); q = max(polys(q), key=lambda e: e.area, default=None)
