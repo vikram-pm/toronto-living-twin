@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Toronto</title>
+<meta name="description" content="A live, real-time 3D twin of downtown Toronto: TTC streetcars and buses, aircraft, ships, Bike Share, Lake Ontario and weather.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#14181d);--ink:light-dark(#1b1f24,#eef0f2);--mute:light-dark(#5d646d,#a3abb5)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif;text-align:center;padding:24px}
+h1{font:600 clamp(28px,5vw,44px)/1.1 Georgia,serif;margin:0 0 8px}p{margin:6px 0;color:var(--mute)}a{color:inherit}
+.sky{width:min(420px,90vw);height:auto;margin-bottom:18px}
+</style>
+</head>
+<body>
+<main>
+<svg class="sky" viewBox="0 0 420 90" aria-hidden="true"><g fill="none" stroke="#c9a25a" stroke-width="1.4"><path d="M10 80h400"/><path d="M60 80V52h14v28M80 80V40h16v40M102 80V58h12v22M120 80V30h18v50M150 80V45h12v35"/><path d="M196 80l6-26h-3l3-12h2V8h1v34h2l3 12h-3l6 26"/><path d="M225 80V36h20v44M250 80V24h16v56M272 80V48h14v32M292 80V38h18v42M316 80V56h12v24M334 80V44h16v36M356 80V60h12v20"/></g><path d="M20 86c20-3 40 3 60 0s40-3 60 0 40 3 60 0 40-3 60 0 40 3 60 0 40-3 60 0" stroke="#4f8fb5" stroke-width="1.2" fill="none"/></svg>
+<h1>Living Toronto</h1>
+<p id="msg">Finding the live city…</p>
+<p><a href="https://github.com/vikram-pm/toronto-living-twin">Project on GitHub</a></p>
+</main>
+<script>
+(async () => {
+  const msg = document.getElementById('msg');
+  try {
+    const r = await fetch('live.json?t=' + Date.now(), { cache: 'no-store' });
+    const j = await r.json();
+    if (!/^https:\/\//.test(j.url || '')) throw new Error('no link');
+    msg.textContent = 'Opening the live 3D city…';
+    location.replace(j.url + location.hash);
+  } catch (e) {
+    msg.textContent = 'The live city is offline right now. Please check back soon.';
+  }
+})();
+</script>
+</body>
+</html>
