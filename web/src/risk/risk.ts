@@ -8,7 +8,7 @@ import { LOANS, RIVERS, SCENARIOS, type Loan, type ScenarioId } from './portfoli
 type Zone = 'Don' | 'Humber' | 'Lake';
 interface Row { l: Loan; x: number; z: number; ground: number; zone: Zone | null; depth: number }
 
-const money = (v: number) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + 'M' : '$' + Math.round(v / 1e3) + 'K');
+const money = (v: number) => (v <= 0 ? '$0' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + 'M' : '$' + Math.round(v / 1e3) + 'K');
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : 0) + '%';
 const segDist = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L)) : 0;
