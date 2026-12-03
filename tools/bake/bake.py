@@ -632,7 +632,7 @@ def building_tile(tx, ty):
                 elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
             if h is None: h = 3.2 if BAREA[k] < 40 else 7.5 if BAREA[k] < 400 else 8; est = True
             fx = tall_fix(g)
-            if fx: h = fx[0]; name = name or fx[2]
+            if fx: h = fx[0]; name = fx[2]
             h = float(np.clip(h, 2.4, 600)); r = rnd01(x, n); parts_ = list(polys(g))  # 600 m cap: First Canadian Place 298 m, CN Tower 553 m
             for p in parts_:
                 c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n) if tx > -14 else '', h, area, cls or '', sub or '', r)]; o = obb(p)
