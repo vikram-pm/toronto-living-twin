@@ -4,7 +4,7 @@ LAT0, LON0 = 43.6487, -79.3817  # King & Bay, Toronto
 _p = math.radians(LAT0)
 M_LAT = 111132.954 - 559.822 * math.cos(2 * _p) + 1.175 * math.cos(4 * _p)
 M_LON = 111412.84 * math.cos(_p) - 93.5 * math.cos(3 * _p) + 0.118 * math.cos(5 * _p)
-S, W, N, E = 43.58, -79.52, 43.74, -79.26
+S, W, N, E = 43.50, -79.86, 43.79, -79.26   # Toronto, Mississauga, Brampton and Pearson
 TILE = 1000
 def fwd(lon, lat): return (np.asarray(lon) - LON0) * M_LON, (np.asarray(lat) - LAT0) * M_LAT
 def inv(x, n): return np.asarray(x) / M_LON + LON0, np.asarray(n) / M_LAT + LAT0

@@ -514,6 +514,39 @@ def gable(c, z0, eave, ridge, hip, below=4.0):
     for k in range(4): j = (k + 1) % 4; I += [k, j, 4 + k, j, 4 + j, 4 + k]
     I += [4, 5, 8, 4, 8, 9, 6, 7, 9, 6, 9, 8, 5, 6, 8, 7, 4, 9]
     return V, np.array(I)
+# ------------------------------------------------------------------ CN Tower
+# Open data only has its footprint extruded to 553 m. Build the real silhouette: a hexagonal core, three tapering
+# Y-legs up to the main pod, the pod, the SkyPod and the antenna (heights from the tower's published figures).
+CNX, CNN = (float(v) for v in fwd(-79.38707, 43.64256))
+def ring_stack(rings):
+    """rings: [(pts Nx2 CCW, z)], all the same N. Side walls bottom to top plus a top cap."""
+    V, I = [], []; n = len(rings[0][0])
+    for pts, z in rings: V.append(np.column_stack([pts, np.full(n, z)]))
+    for r in range(len(rings) - 1):
+        b, t = r * n, (r + 1) * n
+        for a in range(n):
+            j = (a + 1) % n; I += [b + a, b + j, t + a, b + j, t + j, t + a]
+    top = len(rings) - 1; c = len(rings) * n; cx, cy = rings[-1][0].mean(0); V.append(np.array([[cx, cy, rings[-1][1]]]))
+    for a in range(n): I += [c, top * n + a, top * n + (a + 1) % n]
+    return np.concatenate(V), np.array(I)
+def circle(r, seg, ang0=0.0): a = ang0 + np.linspace(0, 2 * np.pi, seg, endpoint=False); return np.column_stack([CNX + r * np.cos(a), CNN + r * np.sin(a)])
+def cn_parts(z0):
+    P = []
+    P.append(('concrete', ring_stack([(circle(r, 6, np.pi / 6), z0 + z) for z, r in [(-4, 8.6), (0, 8.6), (200, 7.8), (457, 6.6)]])))
+    prof = [(-4, 31), (0, 31), (60, 26), (150, 19.5), (250, 13.5), (320, 10), (338, 8.5)]
+    for k in range(3):
+        a = np.radians(90 + 120 * k); u, w = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]); rings = []
+        for z, r in prof:
+            t = 4.2 * (1 - z / 420) + 2.2
+            q = np.array([[2, -t], [r, -t * 0.55], [r, t * 0.55], [2, t]]); rings.append((np.array([CNX, CNN]) + q[:, :1] * u + q[:, 1:] * w, z0 + z))
+        P.append(('concrete', ring_stack(rings)))
+    P.append(('concrete', ring_stack([(circle(r, 36), z0 + z) for z, r in [(332, 8), (338, 16), (342, 18.5)]])))
+    P.append(('glass', ring_stack([(circle(r, 36), z0 + z) for z, r in [(342, 18.5), (346, 19.5), (351, 19.5)]])))
+    P.append(('concrete', ring_stack([(circle(r, 36), z0 + z) for z, r in [(351, 19.5), (356, 20.5), (362, 18), (368, 10), (371, 7)]])))
+    P.append(('glass', ring_stack([(circle(r, 24), z0 + z) for z, r in [(443, 6.6), (446, 8.6), (450, 8.6), (453, 6.6)]])))
+    P.append(('concrete', ring_stack([(circle(r, 12), z0 + z) for z, r in [(457, 3.8), (500, 2.6), (535, 1.4), (553, 0.5)]])))
+    return P
+
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
     mask = np.zeros((520, 520), bool); T = Affine(2, 0, x0 - 20, 0, -2, n0 + TILE + 20)
@@ -531,6 +564,13 @@ def building_tile(tx, ty):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
+    if (int(CNX // TILE), int(CNN // TILE)) == (tx, ty):
+        z0 = float(height(CNX, CNN))
+        for sty, (v, i) in cn_parts(z0):
+            B.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, 0); M.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, 0); tall.append((v, z0, STY[sty], 0.5, i, z0 + 553, 1e6, 0))
+        rec(CNX - 31, CNN - 31, CNX + 31, CNN + 31, z0, z0 + 553, 'CN Tower')
+        rr, cc = np.mgrid[-20:21, -20:21]; ok = rr * rr + cc * cc < 400; q = (int((CNX - x0 + 20) / 2), int((n0 + TILE + 20 - CNN) / 2))
+        mask[np.clip(q[1] + rr[ok], 0, 519), np.clip(q[0] + cc[ok], 0, 519)] = True
     # official model first
     for nm, ty_, v, f in I3S.get((tx, ty), []):
         lo, hi = v.min(0), v.max(0); cx, cn = (lo[:2] + hi[:2]) / 2; z0, top = float(lo[2]), float(hi[2]); r = rnd01(cx, cn); struct_ = ty_ != 'Building'
@@ -566,6 +606,7 @@ def building_tile(tx, ty):
         for i, k in enumerate(ks):
             hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
             if BAREA[k] < 12: continue
+            if math.hypot(x - CNX, n - CNN) < 45: continue   # replaced by the modelled CN Tower
             if len(ms) and ms.mean() > 0.22: continue           # already in the official model
             if not len(ms):
                 q = int((x - x0 + 20) / 2), int((n0 + TILE + 20 - n) / 2)

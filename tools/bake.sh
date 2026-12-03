@@ -9,7 +9,7 @@ PY=$G/venv/bin/python
 get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
 # OpenStreetMap: Ontario extract, cut to the city bounds (tools/bake/geo.py) so the parse stays small.
 get https://download.geofabrik.de/north-america/canada/ontario-latest.osm.pbf "$G/osm/ontario.osm.pbf"
-[ -s "$G/osm/city.osm.pbf" ] || osmium extract --overwrite -b -79.62,43.48,-79.16,43.84 --strategy smart "$G/osm/ontario.osm.pbf" -o "$G/osm/city.osm.pbf"
+[ -s "$G/osm/city.osm.pbf" ] || osmium extract --overwrite -b -79.96,43.42,-79.16,43.87 --strategy smart "$G/osm/ontario.osm.pbf" -o "$G/osm/city.osm.pbf"
 # Overture buildings (heights from OSM and ML) and water, including Lake Ontario.
 [ -s "$G/overture/water.parquet" ] || "$PY" tools/bake/fetch_overture.py "$G/overture"
 # No USGS LiDAR in Canada: rasters.py writes an empty height-above-ground grid and an empty DTM,

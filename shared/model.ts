@@ -168,7 +168,7 @@ export interface Delta {
 }
 
 /** Toronto (downtown focus, King & Bay at the centre): everything we ingest is clipped to this unless it is sky or lake context. */
-export const BOUNDS = { south: 43.58, west: -79.52, north: 43.74, east: -79.26 } as const;
+export const BOUNDS = { south: 43.50, west: -79.86, north: 43.79, east: -79.26 } as const;
 export const CENTER = { lat: 43.6487, lon: -79.3817 } as const;
 export const TIME_ZONE = 'America/Toronto';
 export const inBounds = (lat: number, lon: number, pad = 0) =>

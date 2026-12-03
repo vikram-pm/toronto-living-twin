@@ -53,7 +53,7 @@ export class ClimateRisk {
       return { l, x, z, ground, zone, depth: zone === 'Lake' ? Math.max(0.1, top - ground) : riv ? 0.9 : 0 };
     });
     const key = this.scenario + ':' + top.toFixed(2) + ':' + city.hasShore; if (key === this.builtFor) return; this.builtFor = key;
-    const C = 30, x0 = toX(BOUNDS.west), x1 = toX(BOUNDS.east), z0 = toZ(BOUNDS.north), z1 = toZ(BOUNDS.south), P: number[] = [];
+    const C = 30, x0 = toX(-79.52), x1 = toX(BOUNDS.east), z0 = toZ(43.74), z1 = toZ(43.58), P: number[] = [];   // flood study area: Toronto core
     if (city.hasShore) for (let x = x0; x < x1; x += C) for (let z = z0; z < z1; z += C) {
       const cx = x + C / 2, cz = z + C / 2; if (city.isLake(cx, cz)) continue;
       const g = city.height(cx, cz), riv = s.rivers && riverAt(cx, cz), lk = g < top; if (!riv && !lk) continue;
