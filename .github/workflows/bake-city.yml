@@ -16,7 +16,9 @@ jobs:
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - name: Bake
-        run: sh tools/bake.sh
+        run: set -o pipefail; sh tools/bake.sh 2>&1 | tee bake.log; grep ' ERR ' bake.log > bake-errors.txt || true
+      - name: Fail on tile errors
+        run: test ! -s bake-errors.txt || { cat bake-errors.txt; exit 1; }
       - name: Package
         run: sh tools/pack-city.sh && cat deploy/city.env
       - name: Export OpenUSD (for Blender, Omniverse, usdview)
