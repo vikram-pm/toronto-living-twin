@@ -1,0 +1,26 @@
+name: Update live link
+# Points https://vikram-pm.github.io/toronto-living-twin at the twin's current address
+# (the Cloudflare tunnel link printed by tools/mac/start.sh, or later the Oracle/DuckDNS address).
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Current address of the running twin (https://...)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: gh-pages }
+      - name: Write live.json
+        env: { URL: "${{ inputs.url }}" }
+        run: |
+          case "$URL" in https://*) ;; *) echo "URL must start with https://"; exit 1;; esac
+          URL="${URL%/}"
+          printf '{"url":"%s","updated":"%s"}\n' "$URL" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > live.json
+          cat live.json
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live.json && git commit -m "Live link: $URL" && git push || echo "unchanged"
