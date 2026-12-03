@@ -9,8 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - uses: astral-sh/setup-uv@v6
       - name: Tools
@@ -19,12 +19,18 @@ jobs:
         run: sh tools/bake.sh
       - name: Package
         run: sh tools/pack-city.sh && cat deploy/city.env
+      - name: Export OpenUSD (for Blender, Omniverse, usdview)
+        run: |
+          PY=.geo/venv/bin/python
+          $PY tools/bake/to_usd.py web/public/city release/usd-downtown 2.5
+          $PY tools/bake/to_usd.py web/public/city release/usd-full
+          (cd release && zip -qr toronto-usd-downtown.zip usd-downtown && zip -qr toronto-usd-full.zip usd-full && ls -lh *.zip)
       - name: Publish release asset
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           . deploy/city.env
           gh release view city >/dev/null 2>&1 || gh release create city --title "Baked city" --notes "3D city tiles for the viewer. Built by the Bake Toronto city workflow."
-          gh release upload city "release/$CITY_FILE" --clobber
+          gh release upload city "release/$CITY_FILE" release/toronto-usd-downtown.zip release/toronto-usd-full.zip --clobber
       - name: Pin the new city
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -37,6 +37,14 @@ Locally: `npm run bake` (needs uv, osmium-tool, ~10 GB RAM).
 
 Heights are relative to Lake Ontario's long-term mean (74.75 m IGLD 1985), so the lake is the renderer's "sea" and its water plane follows the live level.
 
+## Open it in Blender (OpenUSD)
+
+The bake also exports the city as OpenUSD. From the repo's **Releases → city**, download `toronto-usd-downtown.zip` (2.5 km around King & Bay;
+start here) or `toronto-usd-full.zip`, unzip, then in Blender: **File → Import → Universal Scene Description**, pick `toronto.usda`.
+
+`toronto.usda` is a root stage that sublayers `buildings.usdc`, `water.usdc` and `terrain.usdc` under `/Toronto` (Y-up, metres, x east,
+z south, origin King & Bay). Vertex colours (`displayColor`) carry surface and facade types. Converter: `tools/bake/to_usd.py`.
+
 ## Roadmap
 
 - **Phase 2:** streetcar track shapes from TTC static GTFS, Billy Bishop runways, street trees (City of Toronto tree inventory), neighbourhood boundaries.
