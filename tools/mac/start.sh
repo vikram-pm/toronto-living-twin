@@ -14,7 +14,7 @@ command -v cloudflared >/dev/null || brew install cloudflared
 
 [ -d node_modules ] || npm ci --no-audit --no-fund
 [ -f web/public/city/meta.json ] || sh tools/get-city.sh
-[ -d dist ] || npm run build
+npm run build
 
 pkill -f "server/src/main.ts" || true; pkill -f "cloudflared tunnel --url" || true
 NODE_ENV=production nohup npx tsx server/src/main.ts > "$LOG/server.log" 2>&1 &
