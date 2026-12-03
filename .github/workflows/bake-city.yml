@@ -36,4 +36,5 @@ jobs:
       - name: Pin the new city
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add deploy/city.env && git commit -m "Pin baked city $(. deploy/city.env; echo $CITY_FILE)" && git push || echo "nothing to pin"
+          git add deploy/city.env && git commit -m "Pin baked city $(. deploy/city.env; echo $CITY_FILE)" || exit 0
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done; exit 1
