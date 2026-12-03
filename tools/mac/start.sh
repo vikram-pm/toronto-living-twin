@@ -13,7 +13,7 @@ command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]'
 command -v cloudflared >/dev/null || brew install cloudflared
 
 [ -d node_modules ] || npm ci --no-audit --no-fund
-[ -f web/public/city/meta.json ] || sh tools/get-city.sh
+sh tools/get-city.sh
 npm run build
 
 pkill -f "server/src/main.ts" || true; pkill -f "cloudflared tunnel --url" || true
