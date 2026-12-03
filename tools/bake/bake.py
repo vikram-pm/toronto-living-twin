@@ -532,19 +532,19 @@ def ring_stack(rings):
 def circle(r, seg, ang0=0.0): a = ang0 + np.linspace(0, 2 * np.pi, seg, endpoint=False); return np.column_stack([CNX + r * np.cos(a), CNN + r * np.sin(a)])
 def cn_parts(z0):
     P = []
-    P.append(('concrete', ring_stack([(circle(r, 6, np.pi / 6), z0 + z) for z, r in [(-4, 8.6), (0, 8.6), (200, 7.8), (457, 6.6)]])))
+    P.append(('structure', 0, ring_stack([(circle(r, 6, np.pi / 6), z0 + z) for z, r in [(-4, 8.6), (0, 8.6), (200, 7.8), (457, 6.6)]])))
     prof = [(-4, 31), (0, 31), (60, 26), (150, 19.5), (250, 13.5), (320, 10), (338, 8.5)]
     for k in range(3):
         a = np.radians(90 + 120 * k); u, w = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]); rings = []
         for z, r in prof:
             t = 4.2 * (1 - z / 420) + 2.2
             q = np.array([[2, -t], [r, -t * 0.55], [r, t * 0.55], [2, t]]); rings.append((np.array([CNX, CNN]) + q[:, :1] * u + q[:, 1:] * w, z0 + z))
-        P.append(('concrete', ring_stack(rings)))
-    P.append(('concrete', ring_stack([(circle(r, 36), z0 + z) for z, r in [(332, 8), (338, 16), (342, 18.5)]])))
-    P.append(('glass', ring_stack([(circle(r, 36), z0 + z) for z, r in [(342, 18.5), (346, 19.5), (351, 19.5)]])))
-    P.append(('concrete', ring_stack([(circle(r, 36), z0 + z) for z, r in [(351, 19.5), (356, 20.5), (362, 18), (368, 10), (371, 7)]])))
-    P.append(('glass', ring_stack([(circle(r, 24), z0 + z) for z, r in [(443, 6.6), (446, 8.6), (450, 8.6), (453, 6.6)]])))
-    P.append(('concrete', ring_stack([(circle(r, 12), z0 + z) for z, r in [(457, 3.8), (500, 2.6), (535, 1.4), (553, 0.5)]])))
+        P.append(('structure', 0, ring_stack(rings)))
+    P.append(('structure', 0, ring_stack([(circle(r, 36), z0 + z) for z, r in [(332, 8), (338, 16), (342, 18.5)]])))
+    P.append(('structure', 2, ring_stack([(circle(r, 36), z0 + z) for z, r in [(342, 18.5), (346, 19.5), (351, 19.5)]])))
+    P.append(('structure', 0, ring_stack([(circle(r, 36), z0 + z) for z, r in [(351, 19.5), (356, 20.5), (362, 18), (368, 10), (371, 7)]])))
+    P.append(('structure', 2, ring_stack([(circle(r, 24), z0 + z) for z, r in [(443, 6.6), (446, 8.6), (450, 8.6), (453, 6.6)]])))
+    P.append(('structure', 0, ring_stack([(circle(r, 12), z0 + z) for z, r in [(457, 3.8), (500, 2.6), (535, 1.4), (553, 0.5)]])))
     return P
 
 def building_tile(tx, ty):
@@ -566,8 +566,8 @@ def building_tile(tx, ty):
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
     if (int(CNX // TILE), int(CNN // TILE)) == (tx, ty):
         z0 = float(height(CNX, CNN))
-        for sty, (v, i) in cn_parts(z0):
-            B.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, 0); M.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, 0); tall.append((v, z0, STY[sty], 0.5, i, z0 + 553, 1e6, 0))
+        for sty, tint, (v, i) in cn_parts(z0):   # 'structure' has no window grid; tint 2 is the dark glass of the pods
+            B.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, tint); M.add(v, z0, STY[sty], 0.5, i, z0 + 553, ox, on, tint); tall.append((v, z0, STY[sty], 0.5, i, z0 + 553, 1e6, tint))
         rec(CNX - 31, CNN - 31, CNX + 31, CNN + 31, z0, z0 + 553, 'CN Tower')
         rr, cc = np.mgrid[-20:21, -20:21]; ok = rr * rr + cc * cc < 400; q = (int((CNX - x0 + 20) / 2), int((n0 + TILE + 20 - CNN) / 2))
         mask[np.clip(q[1] + rr[ok], 0, 519), np.clip(q[0] + cc[ok], 0, 519)] = True
