@@ -8,7 +8,7 @@ import { briggs, GLASS, sigmaY, TOWER, windAt, type TowerFire, type TowerMeasure
  *  and wind drift in real time, the six outside elevators running their evacuation trips, fire trucks at the base. */
 const SOFT = {
   vertexShader: `attribute float size; attribute float alpha; attribute vec3 color; uniform float uScale; varying float vA; varying vec3 vC;
-    void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=min(512., size*uScale/max(1.,-mv.z)); gl_Position=projectionMatrix*mv; }`,
+    void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=min(220., size*uScale/max(1.,-mv.z)); gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `precision highp float; varying float vA; varying vec3 vC; uniform float uGlow;
     void main(){ vec2 p=gl_PointCoord-.5; float r=length(p); if(r>.5) discard; float k = uGlow>.5 ? pow(1.-r*2.,1.6) : smoothstep(.5,.1,r); gl_FragColor=vec4(vC, vA*k); }`,
 };
@@ -59,8 +59,8 @@ export class TowerFX {
     this.puffs = this.puffs.filter((p) => (p.age += sim) < p.life);
     for (const p of this.puffs) {
       p.s += u * sim * (0.85 + 0.3 * Math.abs(p.jz) * 0.5); const sy = sigmaY(p.s), sz = sy * 0.85, x = TOWER.x + wx * p.s + cx * p.jz * sy, z = TOWER.z + wz * p.s + cz * p.jz * sy, y = fy + 4 + pl.rise(p.s) + p.jy * sz * 0.6;
-      const a = Math.min(1, p.age / 3) * (1 - p.age / p.life) * 0.75 * Math.max(0.25, 1 - p.s / 8000), g = 0.34 - p.dark * 0.22 + Math.min(0.2, p.s / 20000);
-      this.smoke.put(x, y, z, 14 + sy * 1.3, a, g, g * 0.97, g * 0.95);
+      const a = Math.min(1, p.age / 3) * (1 - p.age / p.life) * 0.32 * Math.max(0.2, 1 - p.s / 8000), g = 0.34 - p.dark * 0.22 + Math.min(0.2, p.s / 20000);
+      this.smoke.put(x, y, z, 10 + sy * 0.9, a, g, g * 0.97, g * 0.95);
     }
     this.smoke.end(scale);
 
