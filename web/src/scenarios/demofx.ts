@@ -45,8 +45,8 @@ export class DemoFX {
     // dust: surge ring along the ground, billowing up, then carried downwind and spreading
     const sR = d.surge(t), dr = d.drift(t), fade = t < 0 ? 0 : Math.min(1, t / 3) * Math.max(0, 1 - Math.max(0, t - 240) / 360), scale = this.en.r.domElement.height / (2 * Math.tan((this.en.rig.cam.fov * Math.PI) / 360));
     for (let i = 0; i < N_DUST; i++) { const [a, f, hf, q] = this.seeds[i], ang = a * Math.PI * 2, rr = Math.sqrt(f) * Math.max(sR, (DEMO.w * (t > 0 ? 1 : 0))) * (dr.w / Math.max(1, d.surgeMax)),
-        lx = Math.cos(ang) * rr, lz = Math.sin(ang) * rr, x = DEMO.x + lx + wx * dr.x * (0.6 + 0.8 * q), z = DEMO.z + lz + wz * dr.x * (0.6 + 0.8 * q), y = base + Math.min(DEMO.H * 0.55, 6 + hf * (20 + sR * 0.45) * (1 - f * 0.5));
-      this.pos.set([x, y, z], i * 3); this.size[i] = 18 + sR * 0.25 + dr.w * 0.08; this.alpha[i] = fade * (0.22 + 0.18 * (1 - f)) * (h > DEMO.H - 1 ? 0 : 1); const g = 0.62 + q * 0.12; this.col.set([g, g * 0.95, g * 0.86], i * 3); }
+        lx = Math.cos(ang) * rr, lz = Math.sin(ang) * rr, x = DEMO.x + lx + wx * dr.x * (0.6 + 0.8 * q), z = DEMO.z + lz + wz * dr.x * (0.6 + 0.8 * q), y = base + 4 + Math.min(DEMO.H * 0.6, hf ** 1.5 * (18 + sR * 0.7) * (1 - f * 0.7));   // billows: taller near the site, low along the edge of the surge
+      this.pos.set([x, y, z], i * 3); this.size[i] = (12 + sR * 0.16 + dr.w * 0.05) * (0.5 + q); this.alpha[i] = fade * 0.17 * (1.25 - f) * (h > DEMO.H - 1 ? 0 : 1); const g = 0.58 + q * 0.16; this.col.set([g, g * 0.95, g * 0.86], i * 3); }
     for (const k of ['position', 'size', 'alpha', 'color']) (this.dust.geometry.getAttribute(k) as THREE.BufferAttribute).needsUpdate = true;
     (this.dust.material as THREE.ShaderMaterial).uniforms.uScale.value = scale;
   }

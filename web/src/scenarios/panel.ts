@@ -144,7 +144,7 @@ export class Scenarios {
     // dark area and its edge
     const z = this.zone(); const on = this.kind === 'power' && this.powerMode === 'outage' ? 1 - restored(this.outage, this.t, this.em) : 0;
     D.set(z?.x ?? 0, z?.z ?? 0, z?.r ?? 0, on > 0.02 ? 1 : 0);
-    this.ring.visible = !!z; if (z) { const P: number[] = []; for (let i = 0; i < 256; i++) { const a = (i / 256) * Math.PI * 2, x = z.x + Math.cos(a) * z.r, zz = z.z + Math.sin(a) * z.r; P.push(x, Math.max(0, this.en.city.height(x, zz)) + 4, zz); } this.ring.geometry.dispose(); this.ring.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); (this.ring.material as THREE.LineBasicMaterial).color.set(this.powerMode === 'evac' || this.kind === 'tower' ? 0xe5533d : 0xf2b134); }
+    this.ring.visible = !!z; if (z) { const P: number[] = []; for (let i = 0; i < 256; i++) { const a = (i / 256) * Math.PI * 2, x = z.x + Math.cos(a) * z.r, zz = z.z + Math.sin(a) * z.r; P.push(x, Math.max(0, this.en.city.height(x, zz)) + 4, zz); } this.ring.geometry.dispose(); this.ring.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); (this.ring.material as THREE.LineBasicMaterial).color.set(this.powerMode === 'evac' || this.kind === 'tower' || this.kind === 'demo' ? 0xe5533d : 0xf2b134); }
   }
 
   // ── before/after with and without the plan ──
