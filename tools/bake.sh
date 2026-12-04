@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."; ROOT=$(pwd); G=$ROOT/.geo; OUT=$ROOT/web/public/city
 mkdir -p "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 [ -x "$G/venv/bin/python" ] || { uv venv -q --python 3.12 "$G/venv"; uv pip install -q --python "$G/venv/bin/python" -r tools/bake/requirements.txt; }
 PY=$G/venv/bin/python
-get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
+get() { [ -s "$2" ] || curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 --retry-max-time 900 -o "$2.part" "$1" && mv "$2.part" "$2"; }   # retries outages (refused connections too)
 # OpenStreetMap: Ontario extract, cut to the city bounds (tools/bake/geo.py) so the parse stays small.
 get https://download.geofabrik.de/north-america/canada/ontario-latest.osm.pbf "$G/osm/ontario.osm.pbf"
 [ -s "$G/osm/city.osm.pbf" ] || osmium extract --overwrite -b -79.96,43.42,-79.16,43.87 --strategy smart "$G/osm/ontario.osm.pbf" -o "$G/osm/city.osm.pbf"
