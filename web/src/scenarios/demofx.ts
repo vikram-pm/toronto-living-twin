@@ -22,9 +22,9 @@ export class DemoFX {
     this.group.visible = false; en.scene.add(this.group);
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const g = cv.getContext('2d')!; g.fillStyle = '#8d949b'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#3c4650'; for (let y = 6; y < 64; y += 16) for (let x = 4; x < 64; x += 12) g.fillRect(x, y, 8, 9);
     const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(DEMO.w / 12, DEMO.floors / 4); tex.colorSpace = THREE.SRGBColorSpace;
-    this.tower = new THREE.Mesh(new THREE.BoxGeometry(DEMO.w, 1, DEMO.d).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ map: tex }));
-    this.pile = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1, 1, 24, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x8a847a }));
-    this.chunks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.9), new THREE.MeshLambertMaterial({ color: 0x7b7a76 }), N_CHUNK); this.chunks.frustumCulled = false;
+    this.tower = new THREE.Mesh(new THREE.BoxGeometry(DEMO.w, 1, DEMO.d).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: tex, color: 0xd9d6cf }));
+    this.pile = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1, 1, 24, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0x8a847a }));
+    this.chunks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.7, 0.9), new THREE.MeshBasicMaterial({ color: 0x7b7a76 }), N_CHUNK); this.chunks.frustumCulled = false;
     const gd = new THREE.BufferGeometry(); gd.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); gd.setAttribute('size', new THREE.BufferAttribute(this.size, 1)); gd.setAttribute('alpha', new THREE.BufferAttribute(this.alpha, 1)); gd.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     this.dust = new THREE.Points(gd, new THREE.ShaderMaterial({ ...SOFT, transparent: true, depthWrite: false, uniforms: { uScale: { value: 800 } } })); this.dust.frustumCulled = false; this.dust.renderOrder = 36;
     this.group.add(this.tower, this.pile, this.chunks, this.dust);

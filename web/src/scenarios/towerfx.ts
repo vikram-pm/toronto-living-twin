@@ -37,8 +37,8 @@ export class TowerFX {
     this.group.visible = false; en.scene.add(this.group);
     this.smoke = new Cloud(2600, false, this.group); this.flame = new Cloud(160, true, this.group); this.glass = new Cloud(1600, true, this.group); this.lights = new Cloud(64, true, this.group);
     this.cars = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 4.2, 3.2), new THREE.MeshBasicMaterial({ color: 0xf6e7b0 }), 6); this.cars.frustumCulled = false;
-    this.trucks = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 3.4, 2.6), new THREE.MeshLambertMaterial({ color: 0xb3241c }), 8); this.trucks.frustumCulled = false;
-    this.zone.renderOrder = 31; this.zone.frustumCulled = false; this.amb = new THREE.InstancedMesh(new THREE.BoxGeometry(6.5, 2.8, 2.4), new THREE.MeshLambertMaterial({ color: 0xf4f4f0 }), 16); this.amb.frustumCulled = false; this.amb.count = 0;
+    this.trucks = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 3.4, 2.6), new THREE.MeshBasicMaterial({ color: 0xb3241c }), 8); this.trucks.frustumCulled = false;
+    this.zone.renderOrder = 31; this.zone.frustumCulled = false; this.amb = new THREE.InstancedMesh(new THREE.BoxGeometry(6.5, 2.8, 2.4), new THREE.MeshBasicMaterial({ color: 0xf4f4f0 }), 16); this.amb.frustumCulled = false; this.amb.count = 0;
     this.group.add(this.cars, this.trucks, this.zone, this.amb);
   }
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
