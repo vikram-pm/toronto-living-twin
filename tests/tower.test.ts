@@ -20,3 +20,7 @@ test('the outside elevators get everyone down sooner than the stairs alone', () 
   const f = TOWER_FIRES[0], a = towerRun(f, plan, 1000, 5), b = towerRun(f, none, 1000, 5);
   expect(a.outS!).toBeLessThan(b.outS!); expect(a.steps.at(-1)!.down).toBeCloseTo(1000, -1);
 });
+test('damage: no elevators and a smoky stairwell slow the evacuation; a roof fire adds debris to the cordon', () => {
+  const f = TOWER_FIRES[2], base = towerRun(f, plan, 1400, 5), hurt = towerRun(f, plan, 1400, 5, { elevatorsOut: true, stairSmoke: true, roofFire: true });
+  expect(hurt.outS ?? 1e9).toBeGreaterThan(base.outS!); expect(hurt.peakMW).toBeGreaterThan(base.peakMW); expect(hurt.cordonR).toBeGreaterThanOrEqual(base.cordonR);
+});
