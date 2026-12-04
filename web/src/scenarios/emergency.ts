@@ -57,8 +57,8 @@ export interface OutageImpact { peoplePowerless: number; signalsDark: number; ta
 export function outageImpact(o: Outage, m: EmMeasures, zc: ZoneCount, t: number): OutageImpact {
   const on = 1 - restored(o, t, m), day = (o.startHour + t) % 24 > 7 && (o.startHour + t) % 24 < 19, people = (zc.residents + (day ? zc.workers * 0.8 : zc.workers * 0.1)) * on;
   const signals = SIGNALS_2003 * Math.min(1, zc.floor / Math.max(1, zc.cityFloor)) * on * (m.signalBackup ? (t < 6 ? 0.85 : 1) : 1);
-  // elevators: about 2 cars per tower, ~40 % carrying someone at the moment power fails (average 3 riders) — first hour only
-  const stuck = t < 1.5 ? zc.tall * 2 * 0.4 * 3 * (day ? 1 : 0.3) * (m.elevators ? Math.max(0, 1 - t / 0.75) : Math.max(0, 1 - t / 1.5)) : 0;
+  // elevators: about one car per tower, ~15 % carrying someone when power fails (2.5 riders) — first hour only. 2003: "thousands" trapped
+  const stuck = t < 1.5 ? zc.tall * 1 * 0.15 * 2.5 * (day ? 1 : 0.3) * (m.elevators ? Math.max(0, 1 - t / 0.75) : Math.max(0, 1 - t / 1.5)) : 0;
   const zone = outageZone(o), gen = HOSPITALS.filter((hp) => (toX(hp.lon) - zone.x) ** 2 + (toZ(hp.lat) - zone.z) ** 2 < zone.r ** 2 && restored(o, t, m, true) < 1).map((hp) => hp.name);
   const subway = t < o.subwayBackH && on > 0.001 ? (m.shuttles ? 'Closed, shuttle buses running' : 'Closed') : 'Running';
   return { peoplePowerless: Math.round(people), signalsDark: Math.round(signals), tallDark: Math.round(zc.tall * on), elevatorPeople: Math.round(stuck), hospitalsOnGen: gen, speed: on > 0.01 ? darkSpeed(m) : 1, subway, vulnerable: Math.round(zc.residents * 0.06 * on * (m.cooling ? 0.4 : 1)) };

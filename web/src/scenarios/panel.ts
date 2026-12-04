@@ -27,7 +27,7 @@ export class Scenarios {
   evacAt = { x: toX(-79.3806), z: toZ(43.6453) }; evacR = 400; vm: EvacMeasures = defaults(EVAC_MEASURES);
   private ex: Exposure | null = null; private flood: FloodModel | null = null; private fstate: FloodState | null = null; private building = false;
   private snowH: SnowHour[] = []; private zc: ZoneCount | null = null; private cmp: any = null; private cmpKey = ''; private drawer: HTMLElement | null = null;
-  private group = new THREE.Group(); private water = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false }));
+  private group = new THREE.Group(); private water = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide }));
   private ring = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe5533d })); private dirty = true; private last = 0;
   constructor(private en: Engine) {
     this.water.renderOrder = 30; this.water.frustumCulled = false; this.ring.frustumCulled = false; this.group.add(this.water, this.ring); en.scene.add(this.group);
@@ -54,7 +54,7 @@ export class Scenarios {
   }
   private zone(): Zone | null { if (this.kind !== 'power') return null; return this.powerMode === 'evac' ? { x: this.evacAt.x, z: this.evacAt.z, r: this.evacR } : outageZone(this.outage); }
   /** A click on the map while choosing where an emergency is. */
-  pick(x: number, z: number) { if (!this.picking) return false; this.picking = false; this.evacAt = { x, z }; this.dirty = true; this.cmpKey = ''; this.rerender(); return true; }
+  pick(x: number, z: number) { if (!this.picking) return false; this.picking = false; this.evacAt = { x, z }; this.dirty = true; this.en.rig.flyTo({ x, z, dist: Math.max(1600, this.evacR * 4.5) }, 1.2); this.cmpKey = ''; this.rerender(); return true; }
 
   private range(): [number, number] {
     if (this.kind === 'flood') return [-6, Math.ceil(this.storm.hours + this.storm.after)];
@@ -123,7 +123,7 @@ export class Scenarios {
     this.drawer = d; void this.ensure().then(() => { if (this.cmpKey === '') this.rerender(); });
     const [a, b] = this.range(); this.t = Math.max(a, Math.min(b, this.t));
     const tab = (k: Kind, label: string) => h('button', { class: k === this.kind ? 'on' : '', 'aria-pressed': String(k === this.kind), onclick: () => { this.kind = k; this.t = 0; this.cmpKey = ''; this.dirty = true; void this.ensure().then(() => this.render(d)); this.render(d); } }, label);
-    const ev = this.kind === 'flood' ? STORMS.map((s) => [s.id, `${s.name}`, s.id === this.storm.id, () => { this.storm = s; }] as const) : this.kind === 'snow' ? SNOWSTORMS.map((s) => [s.id, s.name, s.id === this.snow.id, () => { this.snow = s; this.snowH = snowRun(s, this.sm); }] as const) : [...OUTAGES.map((o) => [o.id, o.name, this.powerMode === 'outage' && o.id === this.outage.id, () => { this.outage = o; this.powerMode = 'outage'; this.zc = null; }] as const), ['evac', 'Evacuate an area', this.powerMode === 'evac', () => { this.powerMode = 'evac'; }] as const];
+    const ev = this.kind === 'flood' ? STORMS.map((s) => [s.id, `${s.name}`, s.id === this.storm.id, () => { this.storm = s; }] as const) : this.kind === 'snow' ? SNOWSTORMS.map((s) => [s.id, s.name, s.id === this.snow.id, () => { this.snow = s; this.snowH = snowRun(s, this.sm); }] as const) : [...OUTAGES.map((o) => [o.id, o.name, this.powerMode === 'outage' && o.id === this.outage.id, () => { this.outage = o; this.powerMode = 'outage'; this.zc = null; }] as const), ['evac', 'Evacuate an area', this.powerMode === 'evac', () => { this.powerMode = 'evac'; this.en.rig.flyTo({ x: this.evacAt.x, z: this.evacAt.z, dist: Math.max(1600, this.evacR * 4.5) }, 1.2); }] as const];
     const sel = this.kind === 'flood' ? this.storm : this.kind === 'snow' ? this.snow : this.powerMode === 'evac' ? null : this.outage;
     const list = this.kind === 'flood' ? FLOOD_MEASURES : this.kind === 'snow' ? SNOW_MEASURES : this.powerMode === 'evac' ? EVAC_MEASURES : EM_MEASURES, mv: any = this.kind === 'flood' ? this.fm : this.kind === 'snow' ? this.sm : this.powerMode === 'evac' ? this.vm : this.em;
     const cmp = this.compare();
