@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine.ts';
 import { U } from '../engine/env.ts';
-import { briggs, GLASS, sigmaY, TOWER, windAt, type TowerFire, type TowerMeasures, type TowerRun, stepAt, ASSUME } from './tower.ts';
+import { briggs, smokeFootprint, GLASS, sigmaY, TOWER, windAt, type TowerFire, type TowerMeasures, type TowerRun, stepAt, ASSUME } from './tower.ts';
 
 /** What the CN Tower incident looks like in the scene, driven by the same physics as the numbers:
  *  smoke as a Briggs plume carried by the live wind, flames sized by the heat release rate, glass falling with drag
@@ -31,13 +31,14 @@ interface Shard { x: number; y: number; z: number; vx: number; vy: number; vz: n
 export class TowerFX {
   group = new THREE.Group(); private smoke: Cloud; private flame: Cloud; private glass: Cloud; private lights: Cloud;
   private puffs: Puff[] = []; private shards: Shard[] = []; private landed: { x: number; z: number }[] = []; private emitAcc = 0; private glassAcc = 0;
+  private zone = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x8a6f9e, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })); private zoneKey = ''; footprint: ReturnType<typeof smokeFootprint> = null;
   private cars: THREE.InstancedMesh; private trucks: THREE.InstancedMesh; private m4 = new THREE.Matrix4(); private seed = 1;
   constructor(private en: Engine) {
     this.group.visible = false; en.scene.add(this.group);
     this.smoke = new Cloud(2600, false, this.group); this.flame = new Cloud(160, true, this.group); this.glass = new Cloud(1600, true, this.group); this.lights = new Cloud(64, true, this.group);
     this.cars = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 4.2, 3.2), new THREE.MeshBasicMaterial({ color: 0xf6e7b0 }), 6); this.cars.frustumCulled = false;
     this.trucks = new THREE.InstancedMesh(new THREE.BoxGeometry(10, 3.4, 2.6), new THREE.MeshLambertMaterial({ color: 0xb3241c }), 8); this.trucks.frustumCulled = false;
-    this.group.add(this.cars, this.trucks);
+    this.zone.renderOrder = 31; this.zone.frustumCulled = false; this.group.add(this.cars, this.trucks, this.zone);
   }
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   hide() { this.group.visible = false; }
@@ -64,6 +65,12 @@ export class TowerFX {
     }
     this.smoke.end(scale);
 
+    // ── smoke footprint on the ground: the shelter-indoors area, drawn on the terrain downwind
+    const fk = [Math.round(Q * 2), Math.round(u), Math.round(wind.dir / 5)].join(); if (fk !== this.zoneKey) { this.zoneKey = fk; this.footprint = burning ? smokeFootprint(f.level, 0.7 * Q, u) : null; const P: number[] = [], fp = this.footprint;
+      if (fp) { const N = 40; for (let i = 0; i < N; i++) { const xa = fp.from * (fp.to / fp.from) ** (i / N), xb = fp.from * (fp.to / fp.from) ** ((i + 1) / N), wa = fp.width(xa), wb = fp.width(xb), pt = (d: number, w: number) => { const x = TOWER.x + wx * d + cx * w, z = TOWER.z + wz * d + cz * w; return [x, Math.max(0, this.en.city.height(x, z)) + 6, z]; };
+        P.push(...pt(xa, -wa), ...pt(xb, -wb), ...pt(xb, wb), ...pt(xa, -wa), ...pt(xb, wb), ...pt(xa, wa)); } }
+      this.zone.geometry.dispose(); this.zone.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); }
+    this.zone.visible = !!this.footprint;
     // ── flames on the pod, sized by the heat release rate (flame height ~ Q^(2/5), Heskestad)
     this.flame.begin();
     if (burning) { const L = 0.235 * st.Q ** 0.4 - 1.02 * 2, n = Math.round(Math.min(90, 8 + Q * 5)), t = U.uTime.value as number, arc = f.id === 'antenna' ? 0.4 : Math.min(Math.PI * 2, 0.6 + Q * 0.5), r = f.id === 'antenna' ? 3 : TOWER.podR + 1;

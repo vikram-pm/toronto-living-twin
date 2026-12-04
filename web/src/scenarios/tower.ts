@@ -113,3 +113,11 @@ export function towerRun(f: TowerFire, m: TowerMeasures, people: number, u10: nu
   return { steps, alarmS: alarm ?? 0, sprinklerS: spr, arriveS: arrive(), attackS: attack(), outS, cordonS: cordon, untenableS: untS, peakMW: peak / 1000, glassS, people, cordonR: f.glass ? glass.radius : 150, glass, smokeKm: smokeGround(f.level, (0.7 * peak) / 1000, windAt(u10, f.level)) / 1000 };
 }
 export const stepAt = (r: TowerRun, min: number) => r.steps[Math.max(0, Math.min(r.steps.length - 1, Math.round((min * 60) / 5)))];
+
+/** Where the smoke reaches street level: from the touchdown distance out to where it has thinned to 30 % of its
+ *  touchdown concentration (Gaussian plume with ground reflection, Briggs urban widths). Returns a downwind band (m). */
+export function smokeFootprint(H: number, QcMW: number, u: number) {
+  const b = briggs(QcMW, u), c = (x: number) => { const sy = sigmaY(x), sz = sigmaZ(x), he = H + b.rise(x); return (2 * Math.exp(-(he * he) / (2 * sz * sz))) / (Math.PI * u * sy * sz); };
+  const x0 = smokeGround(H, QcMW, u); if (!isFinite(x0)) return null; let peak = 0, xp = x0; for (let x = x0; x < 40000; x *= 1.05) { const v = c(x); if (v > peak) { peak = v; xp = x; } }
+  let x1 = xp; while (x1 < 40000 && c(x1) > peak * 0.3) x1 *= 1.05; return { from: x0, peakAt: xp, to: x1, width: (x: number) => 2.15 * sigmaY(x) };
+}
