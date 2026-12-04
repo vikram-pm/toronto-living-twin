@@ -76,7 +76,7 @@ export const sigmaY = (x: number) => 0.16 * x * (1 + 0.0004 * x) ** -0.5;
 export function smokeGround(H: number, QcMW: number, u: number) { const b = briggs(QcMW, u); for (let x = 50; x < 40000; x *= 1.05) if (sigmaZ(x) * 2.15 >= H + b.rise(x)) return x; return Infinity; }
 
 export interface TowerStep { t: number; Q: number; layer: number; jet: number; inPod: number; onStairs: number; inCars: number; down: number; untenable: boolean; glassBroken: boolean }
-export interface TowerRun { steps: TowerStep[]; alarmS: number; sprinklerS: number | null; arriveS: number; attackS: number; outS: number | null; cordonS: number; untenableS: number | null; peakMW: number; glassS: number | null; people: number; cordonR: number; glass: ReturnType<typeof glassCordon>; smokeKm: number }
+export interface TowerRun { steps: TowerStep[]; alarmS: number; sprinklerS: number | null; arriveS: number; attackS: number; outS: number | null; cordonS: number; innerR: number; untenableS: number | null; peakMW: number; glassS: number | null; people: number; cordonR: number; glass: ReturnType<typeof glassCordon>; smokeKm: number }
 
 /** Run the incident for 90 minutes in 5 s steps. */
 export function towerRun(f: TowerFire, m: TowerMeasures, people: number, u10: number): TowerRun {
@@ -110,7 +110,7 @@ export function towerRun(f: TowerFire, m: TowerMeasures, people: number, u10: nu
     steps.push({ t, Q, layer, jet: j.dT, inPod, onStairs, inCars, down, untenable: layer < 2, glassBroken: glassS != null && t >= glassS && t < attack() + 600 });
   }
   const glass = glassCordon(f.level, u10), cordon = (alarm ?? 0) + (m.cordon ? 180 : A.fsArrive + 600);
-  return { steps, alarmS: alarm ?? 0, sprinklerS: spr, arriveS: arrive(), attackS: attack(), outS, cordonS: cordon, untenableS: untS, peakMW: peak / 1000, glassS, people, cordonR: f.glass ? glass.radius : 150, glass, smokeKm: smokeGround(f.level, (0.7 * peak) / 1000, windAt(u10, f.level)) / 1000 };
+  return { steps, alarmS: alarm ?? 0, sprinklerS: spr, arriveS: arrive(), attackS: attack(), outS, cordonS: cordon, untenableS: untS, peakMW: peak / 1000, glassS, people, cordonR: glass.radius, innerR: f.glass ? 200 : 150, glass, smokeKm: smokeGround(f.level, (0.7 * peak) / 1000, windAt(u10, f.level)) / 1000 };
 }
 export const stepAt = (r: TowerRun, min: number) => r.steps[Math.max(0, Math.min(r.steps.length - 1, Math.round((min * 60) / 5)))];
 
@@ -121,3 +121,7 @@ export function smokeFootprint(H: number, QcMW: number, u: number) {
   const x0 = smokeGround(H, QcMW, u); if (!isFinite(x0)) return null; let peak = 0, xp = x0; for (let x = x0; x < 40000; x *= 1.05) { const v = c(x); if (v > peak) { peak = v; xp = x; } }
   let x1 = xp; while (x1 < 40000 && c(x1) > peak * 0.3) x1 *= 1.05; return { from: x0, peakAt: xp, to: x1, width: (x: number) => 2.15 * sigmaY(x) };
 }
+
+/** Cordon radius at time s: none before it goes up, a 200 m responder perimeter, widened to the glass-fall distance once windows fail. */
+export const cordonAt = (r: TowerRun, s: number) => (s < r.cordonS ? 0 : r.glassS != null && s >= r.glassS ? r.cordonR : r.innerR);
+export const finalCordon = (r: TowerRun) => (r.glassS != null ? r.cordonR : r.innerR);
