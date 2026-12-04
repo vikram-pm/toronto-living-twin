@@ -45,3 +45,20 @@ describe('scenario models', () => {
     expect(restored(OUTAGES[0], 2, m)).toBeLessThan(0.1); expect(restored(OUTAGES[0], 30, m)).toBeGreaterThan(0.9);
   });
 });
+
+import { carInWater, floatDepth, impactKmh, crashKJ, crowdSpeed, MU as MU2, stoppingDistance as sd } from '../web/src/scenarios/physics.ts';
+import { hazardRating } from '../web/src/scenarios/flood.ts';
+describe('physics effects', () => {
+  test('cars float between 30 and 60 cm, and fast shallow water slides them', () => {
+    expect(floatDepth).toBeGreaterThan(0.3); expect(floatDepth).toBeLessThan(0.6);
+    expect(carInWater(0.2, 2)).toBe('driving'); expect(carInWater(0.35, 0.2)).toBe('stalled'); expect(carInWater(0.4, 3)).toBe('sliding'); expect(carInWater(0.7, 0)).toBe('floating');
+  });
+  test('hazard rating: 1 m of fast river water is danger for all; ankle-deep still water is low', () => {
+    expect(hazardRating(1, 2)).toBeGreaterThan(2); expect(hazardRating(0.15, 0)).toBeLessThan(0.75);
+  });
+  test('a car that stops in time on dry road hits at ~40 km/h on packed snow', () => {
+    const gap = sd(50, MU2.dry) + 2; expect(impactKmh(50, MU2.dry, gap)).toBe(0);
+    const v = impactKmh(50, MU2.packed, gap); expect(v).toBeGreaterThan(30); expect(v).toBeLessThan(45); expect(crashKJ(v)).toBeGreaterThan(20);
+  });
+  test('crowds slow down as they pack', () => { expect(crowdSpeed(0.5)).toBeGreaterThan(crowdSpeed(3)); });
+});

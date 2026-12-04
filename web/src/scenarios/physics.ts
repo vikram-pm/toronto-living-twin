@@ -58,3 +58,32 @@ export const WALK = 1.2;
 export const egressTime = (people: number, widthM: number, distM: number) => distM / WALK + people / (PED_FLOW * Math.max(1, widthM));
 /** A dark signal works as an all-way stop: its capacity falls to roughly 40–50 % of a signalized intersection (Highway Capacity Manual). */
 export const DARK_SIGNAL_CAPACITY = 0.45;
+
+// ── Vehicles in water ───────────────────────────────────────────────────────────────────
+/** A mid-size car: mass (kg), plan area (m²), side length (m), ground clearance (m), and the share of its body that stays
+ *  sealed long enough to give buoyancy. */
+export const CAR = { m: 1500, A: 8.1, L: 4.6, clear: 0.2, sealed: 0.75 };
+const RHO_W = 1000;
+/** Buoyant force (N) on a car standing in water of depth d. */
+export const buoyancy = (d: number) => RHO_W * G * CAR.A * Math.max(0, d - CAR.clear) * CAR.sealed;
+/** Depth (m) at which buoyancy equals the car's weight: it floats. ≈ 0.45 m, matching the 30–60 cm safety guidance. */
+export const floatDepth = CAR.clear + CAR.m / (RHO_W * CAR.A * CAR.sealed);
+/** Water drag on the car's side (N): ½ ρ Cd A v², Cd ≈ 1.1 for a bluff body. */
+export const waterDrag = (d: number, v: number) => 0.5 * RHO_W * 1.1 * CAR.L * Math.min(d, 1.4) * v * v;
+export type CarState = 'driving' | 'stalled' | 'sliding' | 'floating';
+/** What water of depth d moving at v does to a car: the engine stalls at ~30 cm; it slides once drag beats tyre grip on the
+ *  weight left after buoyancy (wet μ 0.5); it floats once buoyancy beats weight. */
+export function carInWater(d: number, v: number): CarState {
+  if (d < 0.3) return 'driving'; if (d >= floatDepth) return 'floating';
+  return waterDrag(d, v) > MU.wet * Math.max(0, CAR.m * G - buoyancy(d)) ? 'sliding' : 'stalled';
+}
+/** Speed (km/h) at which a car braking from v0 hits something gap metres ahead (0 if it stops in time). */
+export function impactKmh(v0: number, mu: number, gap: number, reactS = 1.5) {
+  const v = v0 / 3.6, left = gap - v * reactS; if (left <= 0) return v0; const vi2 = v * v - 2 * mu * G * left; return vi2 > 0 ? Math.sqrt(vi2) * 3.6 : 0;
+}
+/** Kinetic energy (kJ) of a car at a speed (km/h): ½ m v². */
+export const crashKJ = (kmh: number) => (0.5 * CAR.m * (kmh / 3.6) ** 2) / 1000;
+/** Height (m) of a fall with the same impact energy: v² / 2g. */
+export const fallEquivalent = (kmh: number) => (kmh / 3.6) ** 2 / (2 * G);
+/** Walking speed (m/s) at crowd density D (persons/m²), SFPE: v = 1.4 (1 − 0.266 D), never below a shuffle. */
+export const crowdSpeed = (D: number) => Math.max(0.25, Math.min(WALK, 1.4 * (1 - 0.266 * D)));

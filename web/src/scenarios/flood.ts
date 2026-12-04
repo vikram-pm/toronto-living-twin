@@ -52,14 +52,14 @@ const PORT_LANDS = { s: 43.6380, n: 43.6560, w: -79.3640, e: -79.3300 };
 const C = 40, X0 = toX(-79.56), X1 = toX(-79.25), Z0 = toZ(43.765), Z1 = toZ(43.6), NX = Math.ceil((X1 - X0) / C), NZ = Math.ceil((Z1 - Z0) / C), A = C * C;
 const SEWER_OLD = 20, SEWER_NEW = 45, DT = 0.25;
 
-export interface FloodState { t: number; depth: Float32Array; kind: Uint8Array /* 1 rain 2 river 3 lake */ }
+export interface FloodState { t: number; depth: Float32Array; kind: Uint8Array /* 1 rain 2 river 3 lake */; vel: Float32Array /* m/s */; dx: Float32Array; dz: Float32Array /* unit flow direction */ }
 export interface FloodImpact { areaKm2: number; buildings: number; residents: number; lifeRisk: number; damage: number; hot: { name: string; depth: number; road: boolean }[]; trapped: number }
 
 export class FloodModel {
   readonly nx = NX; readonly nz = NZ; readonly x0 = X0; readonly z0 = Z0; readonly cell = C;
   private dem = new Float32Array(NX * NZ); private lake = new Uint8Array(NX * NZ); private imp = new Float32Array(NX * NZ);
   private pit = new Int32Array(NX * NZ); private pits = new Map<number, { spill: number; cls: Float32Array; dep: Float32Array; cells: Int32Array }>();
-  private riverCell = new Int32Array(NX * NZ).fill(-1); private station: { r: number; bed: number; lat: number }[] = [];
+  private riverCell = new Int32Array(NX * NZ).fill(-1); private station: { r: number; bed: number; lat: number; dx: number; dz: number }[] = [];
   ready = false;
   constructor(private city: City, private ex: Exposure | null) {}
 
@@ -85,7 +85,7 @@ export class FloodModel {
       const pts: [number, number, number][] = [];
       for (let s = 0; s + 1 < r.line.length; s++) { const [la, lo] = r.line[s], [lb, lp] = r.line[s + 1], ax = toX(lo), az = toZ(la), bx = toX(lp), bz = toZ(lb), n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 40)); for (let q = 0; q < n; q++) pts.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n, la + (lb - la) * q / n]); }
       let prev = Infinity; const base = this.station.length;
-      for (const [x, z, lat] of pts) { let bed = Infinity; for (let dz = -120; dz <= 120; dz += 20) for (let dx = -120; dx <= 120; dx += 20) if (dx * dx + dz * dz <= 14400) bed = Math.min(bed, city.height(x + dx, z + dz)); bed = Math.min(bed, prev); prev = bed; this.station.push({ r: ri, bed, lat }); }
+      pts.forEach(([x, z, lat], q) => { let bed = Infinity; for (let dz = -120; dz <= 120; dz += 20) for (let dx = -120; dx <= 120; dx += 20) if (dx * dx + dz * dz <= 14400) bed = Math.min(bed, city.height(x + dx, z + dz)); bed = Math.min(bed, prev); prev = bed; const n = pts[Math.min(pts.length - 1, q + 1)], p0 = pts[Math.max(0, q - (q + 1 < pts.length ? 0 : 1))], ddx = n[0] - p0[0], ddz = n[1] - p0[1], l = Math.hypot(ddx, ddz) || 1; this.station.push({ r: ri, bed, lat, dx: ddx / l, dz: ddz / l }); });
       // cells within 650 m of the course take the nearest station (only the river's own bounding box is scanned)
       const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), i0 = Math.max(0, Math.floor((Math.min(...xs) - 650 - X0) / C)), i1 = Math.min(NX - 1, Math.ceil((Math.max(...xs) + 650 - X0) / C)), j0 = Math.max(0, Math.floor((Math.min(...zs) - 650 - Z0) / C)), j1 = Math.min(NZ - 1, Math.ceil((Math.max(...zs) + 650 - Z0) / C));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = X0 + (i + 0.5) * C, z = Z0 + (j + 0.5) * C; let bd = 650 * 650, bi = -1; for (let q = 0; q < pts.length; q++) { const d = (pts[q][0] - x) ** 2 + (pts[q][1] - z) ** 2; if (d < bd) { bd = d; bi = q; } } if (bi >= 0) this.riverCell[j * NX + i] = base + bi; }
@@ -100,7 +100,7 @@ export class FloodModel {
 
   /** Water everywhere at hour t of a storm (t < 0 is before it starts). */
   state(st: Storm, m: FloodMeasures, t: number): FloodState {
-    const depth = new Float32Array(NX * NZ), kind = new Uint8Array(NX * NZ), cap = m.sewers ? SEWER_NEW : SEWER_OLD;
+    const depth = new Float32Array(NX * NZ), kind = new Uint8Array(NX * NZ), vel = new Float32Array(NX * NZ), dxa = new Float32Array(NX * NZ), dza = new Float32Array(NX * NZ), cap = m.sewers ? SEWER_NEW : SEWER_OLD;
     // rain still standing per unit area for each hard-surface class: runoff in, sewers out, integrated in 15-minute steps
     const stand = [0, 0, 0, 0, 0].map((_, cl) => {
       const f = Math.max(0, (cl + 0.5) / 5 - (m.green ? 0.15 : 0)), cn = st.saturated ? wetCN(urbanCN(f)) : urbanCN(f); let s = 0, prevR = 0;
@@ -118,15 +118,15 @@ export class FloodModel {
     for (let c = 0; c < NX * NZ; c++) {
       const s = this.riverCell[c]; if (s < 0 || this.lake[c]) continue; const stn = this.station[s], wse = stn.bed + h[stn.r];
       if (m.portLands && stn.r === 0) { const x = X0 + ((c % NX) + 0.5) * C, z = Z0 + (((c / NX) | 0) + 0.5) * C; if (inBox(x, z, PORT_LANDS)) continue; }
-      const d = wse - this.dem[c]; if (d > depth[c]) { depth[c] = d; kind[c] = 2; }
+      const d = wse - this.dem[c]; if (d > depth[c]) { depth[c] = d; kind[c] = 2; const r = RIV[stn.r]; vel[c] = Math.min(6, (1 / r.n) * Math.pow(Math.max(0, d), 2 / 3) * Math.sqrt(r.S)); dxa[c] = stn.dx; dza[c] = stn.dz; }   // Manning velocity at the local depth
     }
     // the lake, rising through the storm
     const lk = st.lake + st.wave * bell(t, st.hours * 0.6, st.hours);
-    for (let c = 0; c < NX * NZ; c++) { if (this.lake[c]) continue; const d = lk - this.dem[c]; if (d > depth[c] && d > 0) { depth[c] = d; kind[c] = 3; } }
+    for (let c = 0; c < NX * NZ; c++) { if (this.lake[c]) continue; const d = lk - this.dem[c]; if (d > depth[c] && d > 0) { depth[c] = d; kind[c] = 3; vel[c] = 0.3 * Math.min(1, st.wave); dxa[c] = 0; dza[c] = 1; } }   // wave run-up surges toward the shore
     if (m.pumps) for (const hs of HOTSPOTS) this.around(hs.lat, hs.lon, 80, (c) => { depth[c] = Math.max(0, depth[c] - 0.5); });
     // only water above normal conditions counts: the rivers at base flow and the lake at its mean are not a flood
-    const nrm = this.normal(m); for (let c = 0; c < depth.length; c++) if (nrm[c] > 0) { depth[c] = Math.max(0, depth[c] - nrm[c]); if (depth[c] < 0.05) kind[c] = 0; }
-    return { t, depth, kind };
+    const nrm = this.normal(m); for (let c = 0; c < depth.length; c++) if (nrm[c] > 0) { depth[c] = Math.max(0, depth[c] - nrm[c]); if (depth[c] < 0.05) { kind[c] = 0; vel[c] = 0; } }
+    return { t, depth, kind, vel, dx: dxa, dz: dza };
   }
   private nrm: Float32Array | null = null;
   private normal(m: FloodMeasures) {
@@ -147,6 +147,14 @@ export class FloodModel {
   }
   riverAt(st: Storm, name: 'Don' | 'Humber', t: number) { return this.riverDepth(st, RIV.find((x) => x.name === name)!, t); }
   peakFlow(st: Storm, name: 'Don' | 'Humber') { const r = RIV.find((x) => x.name === name)!, heavy = st.rainMm * st.peakShare * st.basinShare, dur = Math.max(st.hours * (st.peakShare < 1 ? 0.4 : 1), 1); return rationalQ(st.saturated ? 0.9 : 0.55, heavy / Math.max(dur, r.tc), r.area); }
+  /** Index of the 40 m cell at a point, or −1 outside the model. */
+  idx(x: number, z: number) { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; }
+  /** A state between two hourly states, for smooth playback. */
+  static lerp(a: FloodState, b: FloodState, k: number): FloodState {
+    const n = a.depth.length, o: FloodState = { t: a.t + (b.t - a.t) * k, depth: new Float32Array(n), kind: new Uint8Array(n), vel: new Float32Array(n), dx: b.dx, dz: b.dz };
+    for (let c = 0; c < n; c++) { o.depth[c] = a.depth[c] + (b.depth[c] - a.depth[c]) * k; o.vel[c] = a.vel[c] + (b.vel[c] - a.vel[c]) * k; o.kind[c] = b.kind[c] || a.kind[c]; }
+    return o;
+  }
   at(s: FloodState, x: number, z: number) { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= NX || j >= NZ ? 0 : s.depth[j * NX + i]; }
   private around(lat: number, lon: number, r: number, f: (c: number) => void) { const x = toX(lon), z = toZ(lat); for (let dz = -r; dz <= r; dz += C) for (let dx = -r; dx <= r; dx += C) { const i = Math.floor((x + dx - X0) / C), j = Math.floor((z + dz - Z0) / C); if (i >= 0 && j >= 0 && i < NX && j < NZ) f(j * NX + i); } }
 
@@ -169,6 +177,10 @@ export class FloodModel {
     return { areaKm2: (area * A) / 1e6, buildings: Math.round(buildings), residents: Math.round(residents), lifeRisk: Math.round(lifeRisk), damage, hot, trapped };
   }
 }
+/** Flood hazard rating (DEFRA/Environment Agency FD2320): HR = d (v + 0.5) + DF, debris factor 0.5 where water is over 25 cm.
+ *  Below 0.75 low hazard; 0.75–1.25 danger for some (children, the elderly); 1.25–2 danger for most; above 2 danger for all. */
+export const hazardRating = (d: number, v: number) => (d <= 0.05 ? 0 : d * (v + 0.5) + (d > 0.25 ? 0.5 : 0));
+export const HAZARD = [[0.75, 'Low', '#6fb0e0'], [1.25, 'Danger for some', '#f2b134'], [2, 'Danger for most', '#e4572e'], [99, 'Danger for all', '#9b1d20']] as const;
 const bell = (t: number, peak: number, width: number) => { const u = (t - peak) / width; return t <= 0 ? 0 : Math.exp(-u * u * 2); };
 const inBox = (x: number, z: number, b: { s: number; n: number; w: number; e: number }) => x > toX(b.w) && x < toX(b.e) && z < toZ(b.s) && z > toZ(b.n);
 
