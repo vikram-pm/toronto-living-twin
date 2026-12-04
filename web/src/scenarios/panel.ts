@@ -11,10 +11,13 @@ import { countZone, EM_MEASURES, EVAC_MEASURES, evacuate, HOSPITALS, OUTAGES, ou
 import { crashKJ, fallEquivalent, impactKmh, MU, obcRoofDesignKPa, stoppingDistance } from './physics.ts';
 import { ScenarioFX } from './fx.ts';
 import { HAZARD, hazardRating } from './flood.ts';
+import { ASSUME, glassCordon, stepAt, TOWER, TOWER_FIRES, TOWER_MEASURES, towerRun, windAt, type TowerMeasures, type TowerRun } from './tower.ts';
+import { TowerFX } from './towerfx.ts';
 
 /** Disaster scenarios panel: pick an event, scrub its timeline from before to after, switch on a response plan and compare.
  *  Drives the map too: flood water on the terrain, the storm's weather, traffic that slows or stops, dark areas without power. */
-type Kind = 'flood' | 'snow' | 'power';
+type Kind = 'flood' | 'snow' | 'power' | 'tower';
+const mmss = (s: number | null) => (s == null ? '—' : s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min' + (s % 60 >= 1 && s < 600 ? ' ' + Math.round(s % 60) + ' s' : ''));
 const money = (v: number) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + Math.round(v / 1e6) + 'M' : '$' + Math.round(v / 1e3) + 'K');
 const num = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : Math.round(v).toLocaleString('en-CA'));
 const hrs = (t: number) => (t < 0 ? `${-t} h before` : t === 0 ? 'Hour 0' : t < 48 ? `Hour ${t}` : `Day ${Math.floor(t / 24) + 1}, hour ${t % 24}`);
@@ -47,13 +50,14 @@ export class Scenarios {
   storm = STORMS[0]; fm: FloodMeasures = defaults(FLOOD_MEASURES);
   snow = SNOWSTORMS[0]; sm: SnowMeasures = defaults(SNOW_MEASURES);
   outage = OUTAGES[0]; em: EmMeasures = defaults(EM_MEASURES); powerMode: 'outage' | 'evac' = 'outage';
+  tfire = TOWER_FIRES[0]; tm: TowerMeasures = defaults(TOWER_MEASURES); tpeople = TOWER_FIRES[0].people; wind = { mps: 4, dir: 230 }; tfx: TowerFX; private trun: TowerRun | null = null; private trunKey = ''; private tEvacStarted = false;
   evacAt = { x: toX(-79.3806), z: toZ(43.6453) }; evacR = 400; vm: EvacMeasures = defaults(EVAC_MEASURES);
   private ex: Exposure | null = null; private flood: FloodModel | null = null; private fstate: FloodState | null = null; private building = false;
   private snowH: SnowHour[] = []; private zc: ZoneCount | null = null; private cmp: any = null; private cmpKey = ''; private drawer: HTMLElement | null = null;
   private group = new THREE.Group(); fx: ScenarioFX; tf = 0; private sA: FloodState | null = null; private sB: FloodState | null = null; private sKey = ''; private lastMesh = 0;
   private ring = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xe5533d })); private dirty = true; private last = 0;
   constructor(private en: Engine) {
-    this.fx = new ScenarioFX(en); this.ring.frustumCulled = false; this.group.add(this.ring); en.scene.add(this.group);
+    this.fx = new ScenarioFX(en); this.tfx = new TowerFX(en); this.ring.frustumCulled = false; this.group.add(this.ring); en.scene.add(this.group);
     en.onFrame.push((dt) => this.frame(dt));
   }
 
@@ -72,28 +76,35 @@ export class Scenarios {
     if (!this.active) return 1;
     if (this.kind === 'flood' && this.fstate && this.flood) { const d = this.flood.at(this.fstate, x, z); return d >= 0.3 ? -1 : d > 0.1 ? 0.4 : 1; }
     if (this.kind === 'snow') { const s = this.snowH[Math.max(0, Math.min(this.snowH.length - 1, this.t))]; if (!s || this.t < 0) return 1; const c = mat === 32 ? s.cls.expressway : mat === 31 ? s.cls.arterial : s.cls.local; return c.cover >= 25 ? -1 : c.speed; }
+    if (this.kind === 'tower') { const z0 = this.zone(); return z0 && (x - z0.x) ** 2 + (z - z0.z) ** 2 < z0.r * z0.r ? -1 : 1; }
     if (this.kind === 'power') { const z0 = this.zone(); if (!z0) return 1; if ((x - z0.x) ** 2 + (z - z0.z) ** 2 > z0.r * z0.r) return 1; if (this.powerMode === 'evac') return this.vm.openRoads ? -1 : 0.3; const on = 1 - restored(this.outage, this.t, this.em); return on > 0.02 ? 0.45 + (this.em.police ? 0.25 : 0) + (this.em.signalBackup ? 0.1 : 0) : 1; }
     return 1;
   }
-  private zone(): Zone | null { if (this.kind !== 'power') return null; return this.powerMode === 'evac' ? { x: this.evacAt.x, z: this.evacAt.z, r: this.evacR } : outageZone(this.outage); }
+  private zone(): Zone | null { if (this.kind === 'tower') { const r = this.tower(); return this.t * 60 >= r.cordonS ? { x: TOWER.x, z: TOWER.z, r: r.cordonR } : null; } if (this.kind !== 'power') return null; return this.powerMode === 'evac' ? { x: this.evacAt.x, z: this.evacAt.z, r: this.evacR } : outageZone(this.outage); }
   /** A click on the map while choosing where an emergency is. */
   pick(x: number, z: number) { if (!this.picking) return false; this.picking = false; this.evacAt = { x, z }; this.dirty = true; this.en.rig.flyTo({ x, z, dist: Math.max(1600, this.evacR * 4.5) }, 1.2); this.cmpKey = ''; this.rerender(); return true; }
 
   private range(): [number, number] {
+    if (this.kind === 'tower') return [0, 90];
     if (this.kind === 'flood') return [-6, Math.ceil(this.storm.hours + this.storm.after)];
     if (this.kind === 'snow') return [-6, this.snowH.length - 1];
     return this.powerMode === 'evac' ? [0, 0] : [-2, this.outage.id === 'nb2003' ? 72 : 8];
   }
   /** Hours when the event itself is happening (rain falling, snow falling, power out), for the band on the timeline. */
   private window(): [number, number] {
+    if (this.kind === 'tower') { const r = this.tower(); return [0, Math.min(90, Math.ceil((r.attackS + 720) / 60))]; }
     if (this.kind === 'flood') return [0, this.storm.hours];
     if (this.kind === 'snow') { const b = this.snow.bursts; return [Math.min(...b.map((x) => x[0])), Math.max(...b.map((x) => x[0] + x[1]))]; }
     return [0, this.outage.id === 'nb2003' ? 30 : 4];
   }
-  private phase() { const [w0, w1] = this.window(), t = this.t, ev = this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage';
+  private phase() {
+    if (this.kind === 'tower') { const r = this.tower(), s = this.t * 60; return s < r.alarmS ? 'fire growing, not yet detected' : s < r.alarmS + ASSUME.preMove ? 'alarm: staff start moving people' : s < r.arriveS ? 'evacuating, firefighters on the way' : s < r.attackS ? 'firefighters riding up' : r.outS != null && s > r.outS ? 'everyone down; firefighting' : 'firefighting, evacuation continues'; } const [w0, w1] = this.window(), t = this.t, ev = this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage';
     return t < w0 ? `before the ${ev}` : t <= w1 ? `${ev} under way` : `${t - w1} h after the ${ev} ends`; }
   private paintTrack(sl: HTMLInputElement) { const [a, b] = this.range(), [w0, w1] = this.window(), pc = (v: number) => ((Math.min(b, Math.max(a, v)) - a) / Math.max(1, b - a)) * 100;
     const st = (sl.parentElement ?? sl).style; st.setProperty('--p', pc(this.t) + '%'); st.setProperty('--w0', pc(w0) + '%'); st.setProperty('--w1', pc(w1) + '%'); }
+  private lab(t: number) { return this.kind === 'tower' ? (t === 0 ? 'Ignition' : `Minute ${t}`) : hrs(t); }
+  /** The tower incident, re-run when the event, plan, people or wind change (wind rounded so it doesn't re-run every gust). */
+  private tower(m: TowerMeasures = this.tm): TowerRun { const u = Math.round(this.wind.mps), key = JSON.stringify([this.tfire.id, m, this.tpeople, u]); if (m !== this.tm) return towerRun(this.tfire, m, this.tpeople, u); if (key !== this.trunKey || !this.trun) { this.trunKey = key; this.trun = towerRun(this.tfire, m, this.tpeople, u); } return this.trun; }
   private rainRate() { if (!this.flood || this.t <= 0) return 0; return Math.max(0, this.flood.rain(this.storm, this.t + 0.5) - this.flood.rain(this.storm, Math.max(0, this.t - 0.5))); }
 
   private async ensure() {
@@ -104,7 +115,7 @@ export class Scenarios {
   private frame(dt: number) {
     this.group.visible = this.active; const D = U.uDark.value as THREE.Vector4;
     if (!this.active) { D.w = 0; this.fx.hide(); return; }
-    if (this.playing) { const [a, b] = this.range(), rate = this.kind === 'snow' && b > 100 ? 8 : 2.2; this.tf += dt * rate; if (this.tf >= b) { this.tf = b; this.playing = false; this.t = b; this.dirty = true; this.rerender(); return; } const nt = Math.floor(this.tf); if (nt !== this.t) { this.t = nt; this.dirty = true; this.rerender(true); } }
+    if (this.playing) { const [a, b] = this.range(), rate = this.kind === 'tower' ? 1.5 : this.kind === 'snow' && b > 100 ? 8 : 2.2; this.tf += dt * rate; if (this.tf >= b) { this.tf = b; this.playing = false; this.t = b; this.dirty = true; this.rerender(); return; } const nt = Math.floor(this.tf); if (nt !== this.t) { this.t = nt; this.dirty = true; this.rerender(true); } }
     else this.tf = this.t;
     // flood: water between the two hourly states around the current moment, so it rises and falls smoothly
     if (this.kind === 'flood' && this.flood) {
@@ -114,6 +125,11 @@ export class Scenarios {
       if (this.fstate) this.fx.floodCars(this.flood, this.fstate, this.storm.id + JSON.stringify(this.fm) + Math.round(this.en.rig.focus.x / 2000) + ':' + Math.round(this.en.rig.focus.z / 2000), Math.min(dt, 0.1));
     } else this.fx.water.visible = false;
     if (this.kind === 'snow' && this.t >= 0) { const x = this.snowH[Math.min(this.snowH.length - 1, this.t)]; if (x) this.fx.snowCrashes(Math.min(5, (x.cls.arterial.stop / stoppingDistance(50, MU.dry)) ** 1.2), this.snow.id + ':' + Math.round(x.cls.arterial.stop / 5)); }
+    if (this.kind === 'tower') { const r = this.tower(); this.tfx.update(dt, r, this.tfire, this.tm, this.playing ? this.tf : this.t, this.wind);
+      const z = this.zone(); if (z && !this.tEvacStarted && this.ex) { this.tEvacStarted = true; const c = evacuate(this.ex, z, this.crossings(z), new Date().getHours(), { openRoads: true, phased: false, shelters: true, responderLanes: true }), ex = this.exitPoints(z); this.fx.startEvac(z, c.people, ex, c.widthM / Math.max(1, ex.length)); }
+      if (!z && this.tEvacStarted) { this.tEvacStarted = false; this.fx.walkers = []; }
+      if (this.fx.walkers.length) { this.fx.stepEvac(z ?? { x: TOWER.x, z: TOWER.z, r: 1 }, Math.min(dt, 0.1) * 20); this.fx.drawWalkers(); } }
+    else this.tfx.hide();
     if (this.kind === 'power' && this.powerMode === 'evac' && this.fx.walkers.length) { const z = this.zone()!; this.fx.stepEvac(z, Math.min(dt, 0.1) * 20); this.fx.drawWalkers(); if (this.fx.evacRunning || this.playing) this.rerender(true); }
     this.fx.flush();
     if (!this.dirty) return; this.dirty = false;
@@ -132,6 +148,12 @@ export class Scenarios {
       const [a, b] = this.range(), base: FloodMeasures = none(FLOOD_MEASURES, ['portLands']), peak = (m: FloodMeasures) => { let best: FloodImpact | null = null, bt = 0; for (let t = 1; t <= b; t += b > 30 ? 2 : 1) { const i = this.flood!.impact(this.flood!.state(this.storm, m, t), m); if (!best || i.damage > best.damage) { best = i; bt = t; } } return { ...best!, at: bt }; };
       void a; const p0 = peak({ ...base, portLands: this.fm.portLands }), p1 = peak(this.fm);
       return (this.cmp = { rows: [['Area under water', p0.areaKm2.toFixed(1) + ' km²', p1.areaKm2.toFixed(1) + ' km²'], ['Buildings with 30 cm+ of water', num(p0.buildings), num(p1.buildings)], ['Residents on flooded floors', num(p0.residents), num(p1.residents)], ['People in fast river water over 1 m', num(p0.lifeRisk), num(p1.lifeRisk)], ['Vehicles caught at flooded hot spots', num(p0.trapped), num(p1.trapped)], ['Building damage (estimate)', money(p0.damage), money(p1.damage)]], v: [p0.damage, p1.damage], peakAt: p0.at });
+    }
+    if (this.kind === 'tower') {
+      const r0 = this.tower(none(TOWER_MEASURES)), r1 = this.tower(), z = (r: TowerRun) => ({ x: TOWER.x, z: TOWER.z, r: r.cordonR }), hr = new Date().getHours(), e1 = evacuate(this.ex, z(r1), this.crossings(z(r1)), hr, { openRoads: true, phased: false, shelters: true, responderLanes: true });
+      const peakUp = (r: TowerRun) => r.steps.reduce((a, s) => Math.max(a, s.onStairs), 0);
+      return (this.cmp = { e1, rows: [['Sprinklers open', r0.sprinklerS == null ? 'never' : mmss(r0.sprinklerS), r1.sprinklerS == null ? 'never' : mmss(r1.sprinklerS)], ['Peak fire size', r0.peakMW.toFixed(1) + ' MW', r1.peakMW.toFixed(1) + ' MW'], ['Fire level untenable (smoke below 2 m)', r0.untenableS == null ? 'no' : mmss(r0.untenableS), r1.untenableS == null ? 'no' : mmss(r1.untenableS)],
+        ['Windows fail, glass falls', r0.glassS == null ? 'no' : mmss(r0.glassS), r1.glassS == null ? 'no' : mmss(r1.glassS)], ['Most people on the stairs at once', num(peakUp(r0)), num(peakUp(r1))], ['Last person down', r0.outS == null ? '> 90 min' : mmss(r0.outS), r1.outS == null ? '> 90 min' : mmss(r1.outS)], ['Ground cordon in place', mmss(r0.cordonS), mmss(r1.cordonS)]] });
     }
     if (this.kind === 'snow') {
       const off: SnowMeasures = none(SNOW_MEASURES), s0 = snowSummary(snowRun(this.snow, off), off), s1 = snowSummary(snowRun(this.snow, this.sm), this.sm);
@@ -167,28 +189,30 @@ export class Scenarios {
   render(d: HTMLElement) {
     this.drawer = d; void this.ensure().then(() => { if (this.cmpKey === '') this.rerender(); });
     const [a, b] = this.range(); this.t = Math.max(a, Math.min(b, this.t));
-    const tab = (k: Kind, label: string) => h('button', { class: k === this.kind ? 'on' : '', 'aria-pressed': String(k === this.kind), onclick: () => { this.kind = k; this.t = 0; this.cmpKey = ''; this.dirty = true; void this.ensure().then(() => this.render(d)); this.render(d); } }, label);
-    const ev = this.kind === 'flood' ? STORMS.map((s) => [s.id, `${s.name}`, s.id === this.storm.id, () => { this.storm = s; }] as const) : this.kind === 'snow' ? SNOWSTORMS.map((s) => [s.id, s.name, s.id === this.snow.id, () => { this.snow = s; this.snowH = snowRun(s, this.sm); }] as const) : [...OUTAGES.map((o) => [o.id, o.name, this.powerMode === 'outage' && o.id === this.outage.id, () => { this.outage = o; this.powerMode = 'outage'; this.zc = null; }] as const), ['evac', 'Evacuate an area', this.powerMode === 'evac', () => { this.powerMode = 'evac'; this.en.rig.flyTo({ x: this.evacAt.x, z: this.evacAt.z, dist: Math.max(1600, this.evacR * 4.5) }, 1.2); }] as const];
-    const sel = this.kind === 'flood' ? this.storm : this.kind === 'snow' ? this.snow : this.powerMode === 'evac' ? null : this.outage;
-    const list = this.kind === 'flood' ? FLOOD_MEASURES : this.kind === 'snow' ? SNOW_MEASURES : this.powerMode === 'evac' ? EVAC_MEASURES : EM_MEASURES, mv: any = this.kind === 'flood' ? this.fm : this.kind === 'snow' ? this.sm : this.powerMode === 'evac' ? this.vm : this.em;
+    const tab = (k: Kind, label: string) => h('button', { class: k === this.kind ? 'on' : '', 'aria-pressed': String(k === this.kind), onclick: () => { if (k === 'tower' && this.kind !== 'tower') { this.active = true; this.en.rig.flyTo({ x: TOWER.x + 300, z: TOWER.z + 200, dist: 2600, tilt: 22 }, 2); } this.kind = k; this.t = 0; this.cmpKey = ''; this.dirty = true; void this.ensure().then(() => this.render(d)); this.render(d); } }, label);
+    const ev = this.kind === 'tower' ? TOWER_FIRES.map((f) => [f.id, f.name, f.id === this.tfire.id, () => { this.tfire = f; this.tpeople = f.people; this.tfx.reset(); }] as const) : this.kind === 'flood' ? STORMS.map((s) => [s.id, `${s.name}`, s.id === this.storm.id, () => { this.storm = s; }] as const) : this.kind === 'snow' ? SNOWSTORMS.map((s) => [s.id, s.name, s.id === this.snow.id, () => { this.snow = s; this.snowH = snowRun(s, this.sm); }] as const) : [...OUTAGES.map((o) => [o.id, o.name, this.powerMode === 'outage' && o.id === this.outage.id, () => { this.outage = o; this.powerMode = 'outage'; this.zc = null; }] as const), ['evac', 'Evacuate an area', this.powerMode === 'evac', () => { this.powerMode = 'evac'; this.en.rig.flyTo({ x: this.evacAt.x, z: this.evacAt.z, dist: Math.max(1600, this.evacR * 4.5) }, 1.2); }] as const];
+    const sel = this.kind === 'tower' ? this.tfire : this.kind === 'flood' ? this.storm : this.kind === 'snow' ? this.snow : this.powerMode === 'evac' ? null : this.outage;
+    const list = this.kind === 'tower' ? TOWER_MEASURES : this.kind === 'flood' ? FLOOD_MEASURES : this.kind === 'snow' ? SNOW_MEASURES : this.powerMode === 'evac' ? EVAC_MEASURES : EM_MEASURES, mv: any = this.kind === 'tower' ? this.tm : this.kind === 'flood' ? this.fm : this.kind === 'snow' ? this.sm : this.powerMode === 'evac' ? this.vm : this.em;
     const cmp = this.compare();
     d.replaceChildren(...([
       h('div', { class: 'dh' }, h('h2', {}, 'Disaster scenarios'), h('button', { onclick: () => { this.active = !this.active; this.playing = false; this.dirty = true; this.render(d); } }, this.active ? 'End scenario' : 'Run on the map')),
-      h('div', { class: 'chips sc-tabs', role: 'tablist' }, tab('flood', 'Flood'), tab('snow', 'Snowstorm'), tab('power', 'Power & emergency')),
+      h('div', { class: 'chips sc-tabs', role: 'tablist' }, tab('flood', 'Flood'), tab('snow', 'Snowstorm'), tab('power', 'Power & emergency'), tab('tower', 'CN Tower fire')),
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Event' }, ...ev.map(([id, name, on, f]) => h('button', { class: on ? 'on' : '', 'aria-pressed': String(on), onclick: () => { f(); this.t = 0; this.cmpKey = ''; this.dirty = true; this.active = true; this.render(d); } }, name))),
       sel ? h('p', { class: 'rk-blurb' }, sel.blurb, h('em', { class: 'quiet' }, ' Source: ' + sel.src + '.')) : h('p', { class: 'rk-blurb' }, 'An emergency that requires clearing an area — a gas leak, a building fire, a security incident. ', h('button', { class: 'lk', onclick: () => { this.picking = true; this.active = true; this.render(d); } }, this.picking ? 'Click the map…' : 'Choose a spot on the map'), ' · radius ', h('input', { type: 'range', min: '150', max: '1500', step: '50', value: String(this.evacR), 'aria-label': 'Evacuation radius', oninput: (e: Event) => { this.evacR = +(e.target as HTMLInputElement).value; this.dirty = true; this.cmpKey = ''; this.render(d); } }), ` ${this.evacR} m`),
+      this.kind === 'tower' ? h('label', { class: 'sc-ppl' }, h('span', {}, 'People at the top'), h('input', { type: 'range', min: '0', max: '2000', step: '10', value: String(this.tpeople), 'aria-label': 'People at the top', oninput: (e: Event) => { this.tpeople = +(e.target as HTMLInputElement).value; const o = (e.target as HTMLElement).nextElementSibling; if (o) o.textContent = num(this.tpeople); }, onchange: () => { this.cmpKey = ''; this.dirty = true; this.render(d); } }), h('b', {}, num(this.tpeople))) : null,
       this.building ? h('p', { class: 'quiet' }, 'Analysing the terrain: depressions, catchments and river beds…') : null,
       b > a ? h('div', { class: 'sc-time' }, h('button', { class: 'sc-play', 'aria-label': this.playing ? 'Pause' : 'Play', title: this.playing ? 'Pause' : 'Play', onclick: () => { if (!this.playing && this.t >= b) { this.t = a; this.tf = a; } this.playing = !this.playing; this.active = true; this.dirty = true; this.render(d); } }, ico(this.playing ? PAUSE : PLAY)),
-        h('div', { class: 'sc-track' }, h('input', { type: 'range', min: String(a), max: String(b), step: '1', value: String(this.t), 'aria-label': 'Time in the scenario', 'aria-valuetext': hrs(this.t) + ', ' + this.phase(),
+        h('div', { class: 'sc-track' }, h('input', { type: 'range', min: String(a), max: String(b), step: '1', value: String(this.t), 'aria-label': 'Time in the scenario', 'aria-valuetext': this.lab(this.t) + ', ' + this.phase(),
           oninput: (e: Event) => { const el = e.target as HTMLInputElement; if (this.playing) { this.playing = false; const pb = d.querySelector('.sc-play'); pb?.replaceChildren(ico(PLAY)); pb?.setAttribute('aria-label', 'Play'); } this.t = +el.value; this.tf = this.t; this.active = true; this.dirty = true; this.updateNow(d); } }),
-          h('div', { class: 'sc-band', 'aria-hidden': 'true' }), h('div', { class: 'sc-ticks', 'aria-hidden': 'true' }, h('span', {}, hrs(a)), h('span', {}, hrs(b)))),
-        h('div', { class: 'sc-tlab' }, h('b', { class: 'sc-t' }, hrs(this.t)), h('span', { class: 'sc-ph' }, this.phase()), h('span', { class: 'sc-key' }, h('i'), this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage'))) : null,
+          h('div', { class: 'sc-band', 'aria-hidden': 'true' }), h('div', { class: 'sc-ticks', 'aria-hidden': 'true' }, h('span', {}, this.lab(a)), h('span', {}, this.lab(b)))),
+        h('div', { class: 'sc-tlab' }, h('b', { class: 'sc-t' }, this.lab(this.t)), h('span', { class: 'sc-ph' }, this.phase()), h('span', { class: 'sc-key' }, h('i'), this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : this.kind === 'tower' ? 'fire burning' : 'outage'))) : null,
       h('div', { class: 'sc-now' }),
       h('div', { class: 'dh' }, h('h2', {}, 'Response plan')),
       h('ul', { class: 'sc-plan' }, ...list.map((m) => h('li', {}, h('label', {}, h('input', { type: 'checkbox', checked: !!mv[m.id], onchange: (e: Event) => { mv[m.id] = (e.target as HTMLInputElement).checked; if (this.kind === 'snow') this.snowH = snowRun(this.snow, this.sm); this.cmpKey = ''; this.dirty = true; this.render(d); } }), h('b', {}, m.name)), h('p', {}, m.what)))),
       cmp ? h('div', { class: 'dh' }, h('h2', {}, this.kind === 'flood' ? 'At the worst moment' : 'Over the whole event'), h('span', { class: 'quiet' }, 'no response → your plan')) : null,
       cmp ? h('table', { class: 'sc-cmp' }, h('tbody', {}, ...cmp.rows.map(([k, v0, v1]: string[]) => h('tr', {}, h('th', {}, k), h('td', {}, v0), h('td', { class: v0 !== v1 ? 'better' : '' }, v1))))) : null,
       h('p', { class: 'note' }, this.kind === 'flood' ? 'Physics: SCS curve-number runoff on 40 m terrain cells, storm sewers draining 20 mm/h (45 with upgrades), water pooling in the terrain’s depressions up to their spill level; Don and Humber peaks by the rational method and Manning’s equation along the valley floor; lake level plus wave run-up. Damage uses a generic depth-damage curve at about $2,500 per m² of floor. Screening estimates, not TRCA regulatory flood mapping.'
+        : this.kind === 'tower' ? `Physics: t-squared design fire (NFPA growth rate α = ${this.tfire.alpha} kW/s²); sprinkler link heated by the Alpert ceiling jet (RTI ${ASSUME.rti}, 68 °C); smoke layer filling a ${ASSUME.floorA} m² level by Zukoski plume entrainment; elevators 6 × ${ASSUME.carCapacity} people at 6.1 m/s (car capacity assumed); stairs at SFPE flow ${ASSUME.stairFlow} p/s/m over ${ASSUME.stairWidth} m and ${ASSUME.stepsPerS} steps/s down 1,776 steps; glass falling with drag in a power-law wind; smoke as a Briggs plume with urban dispersion. Firefighters arrive at the NFPA 1710 target. Response and consequences only.`
         : this.kind === 'snow' ? 'Physics: plowing follows the City of Toronto’s published service levels (start depth and round time per road class); road surface sets tyre friction (dry 0.7, slush 0.3, packed 0.2, ice 0.1) and stopping distance with a 1.5 s reaction time; roof load is the snowpack’s weight as it settles, against the Ontario Building Code design load for Toronto. Collision risk is a model estimate that grows with stopping distance.'
         : 'Dark signals work as all-way stops (about 45 % of normal capacity, Highway Capacity Manual); people from the exposure grid (about 40 m² of home per resident, 25 m² of workspace per worker); walking out at 1.2 m/s with 1.3 people per metre of width per second (SFPE). Hospital positions are approximate. Consequences and response only.'),
     ] as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x));
@@ -196,7 +220,7 @@ export class Scenarios {
   }
   /** The live numbers at the current hour: cheap enough to refresh while the timeline plays. */
   private updateNow(d: HTMLElement) {
-    const box = d.querySelector('.sc-now'), tl = d.querySelector('.sc-t'), sl = d.querySelector('.sc-time input') as HTMLInputElement | null; if (tl) tl.textContent = hrs(this.t); const ph = d.querySelector('.sc-ph'); if (ph) ph.textContent = this.phase(); if (sl) { sl.value = String(this.t); sl.setAttribute('aria-valuetext', hrs(this.t) + ', ' + this.phase()); this.paintTrack(sl); } if (!box) return;
+    const box = d.querySelector('.sc-now'), tl = d.querySelector('.sc-t'), sl = d.querySelector('.sc-time input') as HTMLInputElement | null; if (tl) tl.textContent = this.lab(this.t); const ph = d.querySelector('.sc-ph'); if (ph) ph.textContent = this.phase(); if (sl) { sl.value = String(this.t); sl.setAttribute('aria-valuetext', this.lab(this.t) + ', ' + this.phase()); this.paintTrack(sl); } if (!box) return;
     const tile = (label: string, v: string, hot = false) => h('div', { class: 'sc-tile' + (hot ? ' hot' : '') }, h('b', {}, v), h('span', {}, label));
     let kids: HTMLElement[] = [];
     if (this.kind === 'flood' && this.flood) {
@@ -206,6 +230,16 @@ export class Scenarios {
         h('ul', { class: 'sc-hot' }, ...i.hot.map((x) => h('li', { class: x.depth >= 0.3 ? 'hot' : '' }, h('span', {}, x.name), h('b', {}, x.depth >= 0.1 ? x.depth.toFixed(1) + ' m' : 'dry')))),
         h('p', { class: 'quiet' }, `Peak flows: Don ${Math.round(this.flood.peakFlow(this.storm, 'Don'))} m³/s, Humber ${Math.round(this.flood.peakFlow(this.storm, 'Humber'))} m³/s. Sample loan book in water: ${money(lv)} (${loans.length} loans).`),
         this.hazardBox(s), this.carBox()];
+    } else if (this.kind === 'tower') {
+      const r = this.tower(), st = stepAt(r, this.t), s = this.t * 60, g = glassCordon(this.tfire.level, Math.round(this.wind.mps)), worst = g.paths.reduce((a, p) => (p.x > a.x ? p : a)), c = this.cmp?.e1, ev = this.fx.evacStats;
+      const log: [number | null, string][] = [[0, `Fire starts: ${this.tfire.where}, ${this.tfire.level} m up`], [r.alarmS, 'Detected; alarm and PA announcement'], [r.sprinklerS, `Sprinklers open at ${(r.steps[Math.round(r.sprinklerS! / 5)]?.Q / 1000).toFixed(1)} MW and hold the fire`], [r.alarmS + ASSUME.preMove, 'People start moving: ' + (this.tm.elevators ? 'elevators and stairs' : 'stairs only, elevators recalled')],
+        [r.untenableS, 'Smoke below head height on the fire level; people move to other levels'], [r.glassS, 'Windows fail: glass starts falling'], [r.cordonS, `Ground cordon: ${r.cordonR} m around the base, roads closed`], [r.arriveS, 'First fire trucks arrive'], [r.attackS, 'Firefighters reach the fire by elevator and attack it'], [r.outS, 'Last person down']];
+      kids = ([h('div', { class: 'sc-tiles' }, tile('fire size', st.Q >= 1000 ? (st.Q / 1000).toFixed(1) + ' MW' : Math.round(st.Q) + ' kW', st.Q > 1000), tile('still at the top', num(st.inPod), st.inPod > 0 && s > r.alarmS), tile('on stairs / in elevators', num(st.onStairs) + ' / ' + num(st.inCars)), tile('down safely', num(st.down) + ' of ' + num(r.people))),
+        h('div', { class: 'dh' }, h('h2', {}, 'Incident report'), h('span', { class: 'quiet' }, 'from ignition')),
+        h('ol', { class: 'sc-log' }, ...log.filter(([t]) => t != null).sort((a, b) => a[0]! - b[0]!).map(([t, txt]) => h('li', { class: t! <= s ? 'done' : '' }, h('time', {}, mmss(t!)), h('span', {}, txt)))),
+        h('p', { class: 'quiet' }, `Falling glass at ${Math.round(this.wind.mps)} m/s wind: a ${worst.name} from ${this.tfire.level} m takes ${worst.t.toFixed(0)} s to fall, hits at ${Math.round(worst.vImpact * 3.6)} km/h and can land ${Math.round(worst.x)} m from the tower, so the cordon is ${r.cordonR} m${this.tfire.glass ? '' : ' (precautionary: no windows break in this fire)'}. Smoke reaches street level about ${isFinite(r.smokeKm) ? r.smokeKm.toFixed(1) + ' km' : 'nowhere nearby'} downwind (wind from ${Math.round(this.wind.dir)}°, ${windAt(this.wind.mps, this.tfire.level).toFixed(0)} m/s at the pod).`),
+        c ? h('p', { class: 'quiet' }, `Inside the cordon: about ${num(c.people)} people in ${c.exits} streets out` + (this.fx.walkers.length ? ` · clearing now: ${num(ev.out)} out, ${num(ev.inside)} inside.` : '; they are walked out when the cordon goes up.')) : null,
+        h('ul', { class: 'sc-hot' }, ...HOSPITALS.map((x) => ({ ...x, km: Math.hypot(toX(x.lon) - TOWER.x, toZ(x.lat) - TOWER.z) / 1000 })).sort((a, b) => a.km - b.km).slice(0, 3).map((x) => h('li', {}, h('span', {}, x.name), h('b', {}, x.km.toFixed(1) + ' km'))))] as (HTMLElement | null)[]).filter((x): x is HTMLElement => !!x);
     } else if (this.kind === 'snow' && this.snowH.length) {
       const x = this.snowH[Math.max(0, this.t)];
       if (this.t < 0 || !x) kids = [h('p', { class: 'quiet' }, 'Before the storm: dry roads, stopping distance at 50 km/h ' + Math.round(DRY_STOP_50) + ' m.')];
