@@ -20,9 +20,11 @@ const KINDS: [string, number][] = [['sedan', 0.33], ['suv', 0.3], ['hatch', 0.14
 export class Traffic {
   group = new THREE.Group(); on = true; count = 0;
   /** per grid cell: speed ratio (1 free, 0 stopped); -1 closed */
-  private cond = new Map<number, number>(); private stamp = ''; private phase = new WeakMap<RoadRun, Float64Array>(); private fsm = new WeakMap<RoadRun, number>(); private dt = 0;
+  private cond = new Map<number, number>(); private stamp = ''; private phase = new WeakMap<RoadRun, Float64Array>(); private fsm = new WeakMap<RoadRun, number>();
+  /** the same grid as a texture the road shader colours streets with (R speed ratio, G measured, B closed) */
+  private TW = 1120; private TH = 800; private tex = new THREE.DataTexture(new Uint8Array(1120 * 800 * 4), 1120, 800); private dt = 0;
   private batch = new Map<string, Batch>(); private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
-  constructor(private en: Engine) { this.group.matrixAutoUpdate = false; en.scene.add(this.group); for (const [k] of KINDS) this.batch.set(k, new Batch(MODELS[k].geo, false, this.group, () => {}, 256)); }
+  constructor(private en: Engine) { this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter; this.tex.flipY = false; (U as any).uCong.value = this.tex; this.group.matrixAutoUpdate = false; en.scene.add(this.group); for (const [k] of KINDS) this.batch.set(k, new Batch(MODELS[k].geo, false, this.group, () => {}, 256)); }
 
   /** rebuild the conditions grid when the live set changes */
   private conditions(live: Live) {
@@ -40,8 +42,23 @@ export class Traffic {
       const p = e.props as any; if (e.kind === 'road-closure') paint(p.path, p.directions === 'ONE_DIRECTION' ? 0.35 : -1);
       else if (e.kind === 'construction' && (p.impact === 'High' || p.impact === 'Medium')) paint(p.path, p.impact === 'High' ? 0.45 : 0.7);
     }
+    this.paintTex();
   }
   private at(x: number, z: number) { return this.cond.get(key(x, z)); }
+  private paintTex() {
+    const d = this.tex.image.data as Uint8Array, b = (U as any).uCongBox.value as THREE.Vector4, W = this.TW, H = this.TH; d.fill(0);
+    // pass 0 paints each measured cell itself (closed wins, then the slowest); pass 1 widens it by one cell where nothing is measured
+    for (const pass of [0, 1]) for (const [k, v] of this.cond) {
+      const ix = Math.round(k / 100003), iz = k - ix * 100003, cx = Math.round((ix * G - b.x) / G), cz = Math.round((iz * G - b.y) / G), r = v === -1 ? 0 : Math.round(Math.min(1, v) * 255);
+      for (const [dx, dz] of pass ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] : [[0, 0]]) {
+        const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= W || z >= H) continue; const o = (z * W + x) * 4;
+        if (pass && d[o + 1]) continue;
+        if (!pass && d[o + 1] && (d[o + 2] || (v !== -1 && r >= d[o]))) continue;
+        d[o] = r; d[o + 1] = 255; d[o + 2] = v === -1 ? 255 : 0;
+      }
+    }
+    this.tex.needsUpdate = true;
+  }
 
   update(dt = 0, live?: Live) {
     this.dt = Math.min(0.2, dt); if (live) this.conditions(live);

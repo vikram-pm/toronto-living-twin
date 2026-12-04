@@ -18,7 +18,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-uniform vec3 uCar3D; uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform vec3 uCar3D; uniform float uCongOn; uniform vec4 uCongBox; uniform sampler2D uCong; uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -54,6 +54,9 @@ void main(){
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
   vec3 c=lit(alb,N,vW,1.);
+  if(uCongOn>.5&&m>=30&&m<=32){ vec2 cu=(vW.xz-uCongBox.xy)/uCongBox.zw; if(cu.x>0.&&cu.x<1.&&cu.y>0.&&cu.y<1.){ vec4 q=texture2D(uCong,cu); if(q.g>.5){
+    vec3 tc=q.b>.5?mix(vec3(.45,.02,.02),vec3(.9,.85,.8),step(.5,fract((vW.x+vW.z)/6.))):mix(mix(vec3(.82,.08,.06),vec3(.96,.55,.08),smoothstep(.3,.55,q.r)),vec3(.18,.72,.34),smoothstep(.62,.85,q.r));
+    c=mix(c,tc*(1.-.5*clamp(uLamps,0.,1.)),.62); } } }
   if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(road>.5?1.:.35); }
   ${'' /* street lamps */}
   if(road>.5&&m!=33&&m!=34&&uLamps>.01){
