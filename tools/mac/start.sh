@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 LOG=data/mac; mkdir -p "$LOG"
-if [ "$1" = "stop" ]; then pkill -f "server/src/main.ts" || true; pkill -f "cloudflared tunnel --url" || true; echo "stopped"; exit 0; fi
+if [ "$1" = "stop" ]; then pkill -f "server/src/main.ts" || true; pkill -f "cloudflared tunnel .*--url" || true; echo "stopped"; exit 0; fi
 
 command -v brew >/dev/null || { echo "Homebrew is needed: https://brew.sh (then run this again)"; exit 1; }
 command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || brew install node
@@ -18,7 +18,7 @@ sh tools/get-city.sh
 npm run build
 
 [ "$1" = "update" ] && git pull -q origin main
-pkill -f "server/src/main.ts" || true; [ "$1" = "update" ] && pgrep -f "cloudflared tunnel --url" >/dev/null && KEEP=1 || { pkill -f "cloudflared tunnel --url" || true; }
+pkill -f "server/src/main.ts" || true; [ "$1" = "update" ] && pgrep -f "cloudflared tunnel .*--url" >/dev/null && KEEP=1 || { pkill -f "cloudflared tunnel .*--url" || true; }
 NODE_ENV=production nohup npx tsx server/src/main.ts > "$LOG/server.log" 2>&1 &
 for i in $(seq 1 30); do curl -sf http://localhost:8787/api/health >/dev/null && break; sleep 1; done
 curl -sf http://localhost:8787/api/health >/dev/null || { echo "server did not start; see $LOG/server.log"; tail -20 "$LOG/server.log"; exit 1; }
