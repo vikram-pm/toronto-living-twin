@@ -49,3 +49,9 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 .sc-cls,.sc-cmp{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}.sc-cls th,.sc-cls td,.sc-cmp th,.sc-cmp td{padding:3px 4px;border-top:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}.sc-cls th{color:var(--faint);font-weight:400}.sc-cls tr.hot td{color:#ffb59e}
 .sc-cmp th{font-weight:400;color:var(--dim);width:46%}.sc-cmp td{white-space:nowrap}.sc-cmp td.better{color:#9fe0a8;font-weight:600}
 .sc-plan li{padding:5px 0;border-top:1px solid var(--line)}.sc-plan label{display:flex;gap:8px;align-items:center;cursor:pointer}.sc-plan input{accent-color:var(--acc);width:15px;height:15px;margin:0}.sc-plan p{color:var(--faint);font-size:11.5px;margin:2px 0 0 23px}
+/* risk & resilience: its own panel on the left, under the title; its drawers open on that side */
+.rail-risk{left:16px;right:auto;top:96px;align-items:center;gap:3px}.rr-k{color:var(--faint);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:0 6px 0 7px}
+.ib.wide{width:auto;padding:0 11px 0 9px;gap:7px;display:flex;align-items:center;font-size:12.5px;color:var(--dim)}.ib.wide:hover{color:var(--ink)}.ib.wide.on{color:var(--acc)}
+.drawer.d-risk,.drawer.d-scen{left:16px;right:auto;top:146px}body:has(.d-risk:not([hidden]),.d-scen:not([hidden])) .feedbox{visibility:hidden}
+body:has(.d-risk:not([hidden]),.d-scen:not([hidden])) .drawer~.panel{top:68px;bottom:auto}
+@media(max-width:760px){.rail-risk{left:12px;right:auto;top:128px}.drawer.d-risk,.drawer.d-scen{left:12px;right:12px;top:176px}}
