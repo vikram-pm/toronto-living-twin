@@ -472,3 +472,9 @@ Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulat
 | [Global Fishing Watch API](https://globalfishingwatch.org/our-apis/documentation) | Global Fishing Watch | 2026-11-30: HTTP 401 {"error":"invalid token"} without a token | Delayed by about three days and non-commercial; poor fit for a live harbor. |
 | [USGS waterservices (legacy)](https://waterservices.usgs.gov/) | USGS | not tested | Not tested: being retired, replaced by api.waterdata.usgs.gov. |
 | [Mastodon #boston](https://docs.joinmastodon.org/api/) | mastodon.social | 2026-11-30: HTTP 200 | People's posts: not published, for privacy. |
+
+## City of Toronto 3D Massing
+- **What:** every building part in the City of Toronto (about 428,000), with heights from LiDAR or approved site plans. Towers and podiums are separate parts.
+- **Where:** https://open.toronto.ca/dataset/3d-massing/ (2025 shapefile, refreshed annually)
+- **Licence:** Open Government Licence – Toronto
+- **Used for:** buildings inside the City. Overture still covers Mississauga, Brampton and anything the City file misses.

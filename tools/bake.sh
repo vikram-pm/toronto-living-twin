@@ -12,6 +12,9 @@ get https://download.geofabrik.de/north-america/canada/ontario-latest.osm.pbf "$
 [ -s "$G/osm/city.osm.pbf" ] || osmium extract --overwrite -b -79.96,43.42,-79.16,43.87 --strategy smart "$G/osm/ontario.osm.pbf" -o "$G/osm/city.osm.pbf"
 # Overture buildings (heights from OSM and ML) and water, including Lake Ontario.
 [ -s "$G/overture/water.parquet" ] || "$PY" tools/bake/fetch_overture.py "$G/overture"
+# City of Toronto 3D Massing (annual; LiDAR heights, tower and podium as separate parts) replaces Overture inside the City.
+get https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/387b2e3b-2a76-4199-8b3b-0b7d22e2ec10/resource/667237d6-4d3c-4cf3-8cb7-e91c48d59375/download/3dmassingshapefile_2025_wgs84.zip "$G/misc/massing.zip"
+[ -s "$G/misc/toronto_massing.parquet" ] || "$PY" tools/bake/fetch_massing.py "$G/misc/massing.zip" "$G/misc"
 # No USGS LiDAR in Canada: rasters.py writes an empty height-above-ground grid and an empty DTM,
 # fill_dtm.py fills the DTM from Terrarium terrain tiles and re-bases heights on Lake Ontario (74.75 m IGLD 1985).
 [ -s "$G/osm/layers.pkl" ] || "$PY" tools/bake/osm_extract.py "$G/osm/city.osm.pbf" "$G/osm/layers.pkl"

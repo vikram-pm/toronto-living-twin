@@ -437,6 +437,25 @@ for f in camb['features']:
 CTREE = STRtree([c[0].representative_point() for c in CB])
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
+# Inside the City of Toronto its own 3D Massing wins: measured heights, and towers split from their podiums.
+# An Overture footprint mostly covered by massing parts is dropped; its name and class pass to the parts it covered.
+MP = f'{GEO}/misc/toronto_massing.parquet'
+if os.path.exists(MP):
+    mr = con.execute(f"select h, wkb from '{MP}'").fetchall()
+    mg = shapely.from_wkb([bytes(r[1]) for r in mr]); mg = shapely.transform(mg, lambda c: np.column_stack(fwd(np.degrees(c[:, 0] / 6378137.0), np.degrees(2 * np.arctan(np.exp(c[:, 1] / 6378137.0)) - np.pi / 2))))  # Web Mercator -> lon/lat -> local
+    mg = shapely.make_valid(mg); ok = shapely.intersects(mg, LIMIT) & (shapely.area(mg) > 6); mg, mh = mg[ok], np.array([r[0] for r in mr])[ok]
+    oi, mi = STRtree(mg).query(bg, predicate='intersects'); ia = shapely.area(shapely.intersection(bg[oi], mg[mi]))
+    cov = np.bincount(oi, weights=ia, minlength=len(bg)) / np.maximum(shapely.area(bg), 1)
+    best = {}
+    for o, m, a in zip(oi, mi, ia):
+        if a > best.get(m, (None, 0))[1]: best[m] = (o, a)
+    keep = np.flatnonzero(cov < 0.4)
+    new = []
+    for m in range(len(mg)):
+        o = best.get(m, (None, 0))[0]; src = rows[o] if o is not None else (None,) * 9
+        new.append((float(mh[m]), None, None, None, src[4], src[5], False, src[7], None))
+    log('toronto massing parts', len(mg), 'overture kept', len(keep), 'of', len(bg))
+    rows = [rows[k] for k in keep] + new; bg = np.concatenate([bg[keep], mg])
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
@@ -631,7 +650,7 @@ def building_tile(tx, ty):
                 if len(cq): h = max(CB[j][1] for j in cq)
                 elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
             if h is None: h = 3.2 if BAREA[k] < 40 else 7.5 if BAREA[k] < 400 else 8; est = True
-            fx = tall_fix(g)
+            fx = tall_fix(g) if (h or 0) < 40 else None   # only while open data still has it low
             if fx: h = fx[0]; name = fx[2]
             h = float(np.clip(h, 2.4, 600)); r = rnd01(x, n); parts_ = list(polys(g))  # 600 m cap: First Canadian Place 298 m, CN Tower 553 m
             for p in parts_:
