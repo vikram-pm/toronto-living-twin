@@ -43,7 +43,7 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 #b-risk.on{color:var(--acc)}
 /* disaster scenarios */
 .d-scen{width:396px}.sc-tabs{margin:2px 0 10px}.sc-tabs button{font-weight:600}
-.sc-time{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;margin:4px 0 10px}.sc-time .pri{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#1b1712;font-size:11px}.sc-t{font-variant-numeric:tabular-nums;font-weight:600;min-width:92px;text-align:right}
+
 .sc-tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px}.sc-tile{background:#f2eee50d;border-radius:8px;padding:7px 9px}.sc-tile b{display:block;font:500 19px/1.15 var(--serif);font-variant-numeric:tabular-nums}.sc-tile span{color:var(--dim);font-size:11.5px}.sc-tile.hot b{color:#ffb59e}
 .sc-hot li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:var(--dim);font-size:12px}.sc-hot li b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.sc-hot li.hot b{color:#ffb59e}
 .sc-cls,.sc-cmp{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}.sc-cls th,.sc-cls td,.sc-cmp th,.sc-cmp td{padding:3px 4px;border-top:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}.sc-cls th{color:var(--faint);font-weight:400}.sc-cls tr.hot td{color:#ffb59e}
@@ -83,3 +83,16 @@ body:not(.side-closed) .tbar{width:min(620px,calc(100vw - 460px))}
 .sc-brake{margin:10px 0 4px;padding:10px 10px 8px;border-radius:9px;background:#f2eee50a}.sc-brake b{font:500 14px var(--serif)}.sc-brake canvas{display:block;margin:6px 0}.sc-brake p{font-size:12px;color:var(--dim)}.sc-brake p.hot{color:#ffb59e}
 .sc-haz{margin:8px 0 6px}.sc-haz label{display:flex;gap:7px;align-items:center;cursor:pointer}.sc-haz input{accent-color:var(--acc)}.sc-haz ul{margin:5px 0 0 22px}.sc-haz li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--dim);padding:1px 0}.sc-haz li i{width:9px;height:9px;border-radius:2px}.sc-haz li b{color:var(--ink);font-variant-numeric:tabular-nums}
 .sc-run{display:flex;gap:10px;align-items:center;margin:8px 0 4px;font-size:12px}.sc-run .pri{padding:7px 12px;border-radius:8px;background:var(--acc);color:#1b1712;font-weight:600;white-space:nowrap}
+
+.sc-time{display:grid;grid-template-columns:36px 1fr;grid-template-areas:"play track" "lab lab";gap:4px 12px;align-items:center;margin:6px 0 12px}
+.sc-play{grid-area:play;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#1b1712;display:grid;place-items:center;transition:transform .12s,filter .12s}.sc-play:hover{filter:brightness(1.08)}.sc-play:active{transform:scale(.94)}.sc-play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}.sc-play svg{width:16px;height:16px;fill:currentColor}
+.sc-track{grid-area:track;position:relative;padding-top:2px}
+.sc-track input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;display:block}
+.sc-track input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) 0 var(--p,0%),#0000 var(--p,0%)),linear-gradient(90deg,#f2eee51f 0 var(--w0,0%),#e5533d66 var(--w0,0%) var(--w1,0%),#f2eee51f var(--w1,0%))}
+.sc-track input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) 0 var(--p,0%),#0000 var(--p,0%)),linear-gradient(90deg,#f2eee51f 0 var(--w0,0%),#e5533d66 var(--w0,0%) var(--w1,0%),#f2eee51f var(--w1,0%))}
+.sc-track input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5px;border-radius:50%;background:var(--ink);border:3px solid var(--acc);box-shadow:0 1px 4px #0008;cursor:grab}
+.sc-track input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ink);border:3px solid var(--acc);cursor:grab}
+.sc-track input[type=range]:active::-webkit-slider-thumb{cursor:grabbing;transform:scale(1.15)}
+.sc-track input[type=range]:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+.sc-ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint);margin-top:1px}
+.sc-tlab{grid-area:lab;display:flex;align-items:baseline;gap:8px;margin-top:4px}.sc-t{font-variant-numeric:tabular-nums;font-weight:600}.sc-ph{color:var(--dim);font-size:12px}

@@ -17,7 +17,9 @@ import { HAZARD, hazardRating } from './flood.ts';
 type Kind = 'flood' | 'snow' | 'power';
 const money = (v: number) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + Math.round(v / 1e6) + 'M' : '$' + Math.round(v / 1e3) + 'K');
 const num = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : Math.round(v).toLocaleString('en-CA'));
-const hrs = (t: number) => (t < 0 ? `${-t} h before` : t === 0 ? 'Start' : t < 48 ? `+${t} h` : `Day ${Math.floor(t / 24) + 1}, +${t % 24} h`);
+const hrs = (t: number) => (t < 0 ? `${-t} h before` : t === 0 ? 'Hour 0' : t < 48 ? `Hour ${t}` : `Day ${Math.floor(t / 24) + 1}, hour ${t % 24}`);
+const PLAY = 'M8 5.5v13l11-6.5z', PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+const ico = (d: string) => { const n = 'http://www.w3.org/2000/svg', e = document.createElementNS(n, 'svg'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('aria-hidden', 'true'); const q = document.createElementNS(n, 'path'); q.setAttribute('d', d); e.append(q); return e; };
 const defaults = <T extends { id: string; on: boolean }>(l: T[]) => Object.fromEntries(l.map((m) => [m.id, m.on])) as any;
 const none = <T extends { id: string; on: boolean }>(l: T[], keep: string[] = []) => Object.fromEntries(l.map((m) => [m.id, keep.includes(m.id) ? m.on : false])) as any;
 
@@ -82,6 +84,16 @@ export class Scenarios {
     if (this.kind === 'snow') return [-6, this.snowH.length - 1];
     return this.powerMode === 'evac' ? [0, 0] : [-2, this.outage.id === 'nb2003' ? 72 : 8];
   }
+  /** Hours when the event itself is happening (rain falling, snow falling, power out), for the band on the timeline. */
+  private window(): [number, number] {
+    if (this.kind === 'flood') return [0, this.storm.hours];
+    if (this.kind === 'snow') { const b = this.snow.bursts; return [Math.min(...b.map((x) => x[0])), Math.max(...b.map((x) => x[0] + x[1]))]; }
+    return [0, this.outage.id === 'nb2003' ? 30 : 4];
+  }
+  private phase() { const [w0, w1] = this.window(), t = this.t, ev = this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage';
+    return t < w0 ? `before the ${ev}` : t <= w1 ? `${ev} under way` : `${t - w1} h after the ${ev} ends`; }
+  private paintTrack(sl: HTMLInputElement) { const [a, b] = this.range(), [w0, w1] = this.window(), pc = (v: number) => ((Math.min(b, Math.max(a, v)) - a) / Math.max(1, b - a)) * 100;
+    sl.style.setProperty('--p', pc(this.t) + '%'); sl.style.setProperty('--w0', pc(w0) + '%'); sl.style.setProperty('--w1', pc(w1) + '%'); }
   private rainRate() { if (!this.flood || this.t <= 0) return 0; return Math.max(0, this.flood.rain(this.storm, this.t + 0.5) - this.flood.rain(this.storm, Math.max(0, this.t - 0.5))); }
 
   private async ensure() {
@@ -92,7 +104,7 @@ export class Scenarios {
   private frame(dt: number) {
     this.group.visible = this.active; const D = U.uDark.value as THREE.Vector4;
     if (!this.active) { D.w = 0; this.fx.hide(); return; }
-    if (this.playing) { const [a, b] = this.range(), rate = this.kind === 'snow' && b > 100 ? 8 : 2.2; this.tf += dt * rate; if (this.tf > b) this.tf = a; const nt = Math.floor(this.tf); if (nt !== this.t) { this.t = nt; this.dirty = true; this.rerender(true); } }
+    if (this.playing) { const [a, b] = this.range(), rate = this.kind === 'snow' && b > 100 ? 8 : 2.2; this.tf += dt * rate; if (this.tf >= b) { this.tf = b; this.playing = false; this.t = b; this.dirty = true; this.rerender(); return; } const nt = Math.floor(this.tf); if (nt !== this.t) { this.t = nt; this.dirty = true; this.rerender(true); } }
     else this.tf = this.t;
     // flood: water between the two hourly states around the current moment, so it rises and falls smoothly
     if (this.kind === 'flood' && this.flood) {
@@ -166,8 +178,11 @@ export class Scenarios {
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Event' }, ...ev.map(([id, name, on, f]) => h('button', { class: on ? 'on' : '', 'aria-pressed': String(on), onclick: () => { f(); this.t = 0; this.cmpKey = ''; this.dirty = true; this.active = true; this.render(d); } }, name))),
       sel ? h('p', { class: 'rk-blurb' }, sel.blurb, h('em', { class: 'quiet' }, ' Source: ' + sel.src + '.')) : h('p', { class: 'rk-blurb' }, 'An emergency that requires clearing an area — a gas leak, a building fire, a security incident. ', h('button', { class: 'lk', onclick: () => { this.picking = true; this.active = true; this.render(d); } }, this.picking ? 'Click the map…' : 'Choose a spot on the map'), ' · radius ', h('input', { type: 'range', min: '150', max: '1500', step: '50', value: String(this.evacR), 'aria-label': 'Evacuation radius', oninput: (e: Event) => { this.evacR = +(e.target as HTMLInputElement).value; this.dirty = true; this.cmpKey = ''; this.render(d); } }), ` ${this.evacR} m`),
       this.building ? h('p', { class: 'quiet' }, 'Analysing the terrain: depressions, catchments and river beds…') : null,
-      b > a ? h('div', { class: 'sc-time' }, h('button', { class: 'pri', 'aria-label': this.playing ? 'Pause' : 'Play', onclick: () => { this.playing = !this.playing; this.active = true; this.render(d); } }, this.playing ? '❚❚' : '▶'),
-        h('input', { type: 'range', min: String(a), max: String(b), step: '1', value: String(this.t), 'aria-label': 'Time in the scenario', oninput: (e: Event) => { this.t = +(e.target as HTMLInputElement).value; this.active = true; this.dirty = true; this.updateNow(d); } }), h('b', { class: 'sc-t' }, hrs(this.t))) : null,
+      b > a ? h('div', { class: 'sc-time' }, h('button', { class: 'sc-play', 'aria-label': this.playing ? 'Pause' : 'Play', title: this.playing ? 'Pause' : 'Play', onclick: () => { if (!this.playing && this.t >= b) { this.t = a; this.tf = a; } this.playing = !this.playing; this.active = true; this.dirty = true; this.render(d); } }, ico(this.playing ? PAUSE : PLAY)),
+        h('div', { class: 'sc-track' }, h('input', { type: 'range', min: String(a), max: String(b), step: '1', value: String(this.t), 'aria-label': 'Time in the scenario', 'aria-valuetext': hrs(this.t) + ', ' + this.phase(),
+          oninput: (e: Event) => { const el = e.target as HTMLInputElement; if (this.playing) { this.playing = false; const pb = d.querySelector('.sc-play'); pb?.replaceChildren(ico(PLAY)); pb?.setAttribute('aria-label', 'Play'); } this.t = +el.value; this.tf = this.t; this.active = true; this.dirty = true; this.updateNow(d); } }),
+          h('div', { class: 'sc-ticks', 'aria-hidden': 'true' }, h('span', {}, hrs(a)), h('span', {}, hrs(b)))),
+        h('div', { class: 'sc-tlab' }, h('b', { class: 'sc-t' }, hrs(this.t)), h('span', { class: 'sc-ph' }, this.phase()))) : null,
       h('div', { class: 'sc-now' }),
       h('div', { class: 'dh' }, h('h2', {}, 'Response plan')),
       h('ul', { class: 'sc-plan' }, ...list.map((m) => h('li', {}, h('label', {}, h('input', { type: 'checkbox', checked: !!mv[m.id], onchange: (e: Event) => { mv[m.id] = (e.target as HTMLInputElement).checked; if (this.kind === 'snow') this.snowH = snowRun(this.snow, this.sm); this.cmpKey = ''; this.dirty = true; this.render(d); } }), h('b', {}, m.name)), h('p', {}, m.what)))),
@@ -181,7 +196,7 @@ export class Scenarios {
   }
   /** The live numbers at the current hour: cheap enough to refresh while the timeline plays. */
   private updateNow(d: HTMLElement) {
-    const box = d.querySelector('.sc-now'), tl = d.querySelector('.sc-t'), sl = d.querySelector('.sc-time input') as HTMLInputElement | null; if (tl) tl.textContent = hrs(this.t); if (sl) sl.value = String(this.t); if (!box) return;
+    const box = d.querySelector('.sc-now'), tl = d.querySelector('.sc-t'), sl = d.querySelector('.sc-time input') as HTMLInputElement | null; if (tl) tl.textContent = hrs(this.t); const ph = d.querySelector('.sc-ph'); if (ph) ph.textContent = this.phase(); if (sl) { sl.value = String(this.t); sl.setAttribute('aria-valuetext', hrs(this.t) + ', ' + this.phase()); this.paintTrack(sl); } if (!box) return;
     const tile = (label: string, v: string, hot = false) => h('div', { class: 'sc-tile' + (hot ? ' hot' : '') }, h('b', {}, v), h('span', {}, label));
     let kids: HTMLElement[] = [];
     if (this.kind === 'flood' && this.flood) {
