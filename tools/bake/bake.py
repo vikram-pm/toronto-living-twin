@@ -445,10 +445,10 @@ if os.path.exists(MP):
     mg = shapely.from_wkb([bytes(r[1]) for r in mr]); mg = shapely.transform(mg, lambda c: np.column_stack(fwd(np.degrees(c[:, 0] / 6378137.0), np.degrees(2 * np.arctan(np.exp(c[:, 1] / 6378137.0)) - np.pi / 2))))  # Web Mercator -> lon/lat -> local
     mg = shapely.make_valid(mg); ok = shapely.intersects(mg, LIMIT) & (shapely.area(mg) > 6); mg, mh = mg[ok], np.array([r[0] for r in mr])[ok]
     oi, mi = STRtree(mg).query(bg, predicate='intersects'); ia = shapely.area(shapely.intersection(bg[oi], mg[mi]))
-    cov = np.bincount(oi, weights=ia, minlength=len(bg)) / np.maximum(shapely.area(bg), 1)
-    best = {}
-    for o, m, a in zip(oi, mi, ia):
-        if a > best.get(m, (None, 0))[1]: best[m] = (o, a)
+    BAREA0 = shapely.area(bg); cov = np.bincount(oi, weights=ia, minlength=len(bg)) / np.maximum(BAREA0, 1)
+    best = {}; marea = shapely.area(mg)
+    for o, m, a in zip(oi, mi, ia):   # a part inherits from the Overture building that holds most of it, only if that building is about its size
+        if a > best.get(m, (None, 0))[1] and a >= 0.6 * marea[m] and BAREA0[o] <= 8 * marea[m]: best[m] = (o, a)
     keep = np.flatnonzero(cov < 0.4)
     new = []
     for m in range(len(mg)):
