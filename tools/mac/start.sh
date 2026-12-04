@@ -13,11 +13,11 @@ command -v brew >/dev/null || { echo "Homebrew is needed: https://brew.sh (then 
 command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || brew install node
 command -v cloudflared >/dev/null || brew install cloudflared
 
+[ "$1" = "update" ] && git pull -q origin main
 [ -d node_modules ] || npm ci --no-audit --no-fund
 sh tools/get-city.sh
 npm run build
 
-[ "$1" = "update" ] && git pull -q origin main
 pkill -f "server/src/main.ts" || true; [ "$1" = "update" ] && pgrep -f "cloudflared tunnel .*--url" >/dev/null && KEEP=1 || { pkill -f "cloudflared tunnel .*--url" || true; }
 NODE_ENV=production nohup npx tsx server/src/main.ts > "$LOG/server.log" 2>&1 &
 for i in $(seq 1 30); do curl -sf http://localhost:8787/api/health >/dev/null && break; sleep 1; done
