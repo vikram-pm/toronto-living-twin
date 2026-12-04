@@ -1,0 +1,21 @@
+name: probe-massing
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          pip install -q pyogrio geopandas
+          curl -sSfL -o m.zip https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/387b2e3b-2a76-4199-8b3b-0b7d22e2ec10/resource/667237d6-4d3c-4cf3-8cb7-e91c48d59375/download/3dmassingshapefile_2025_wgs84.zip
+          mkdir m && cd m && unzip -q ../m.zip && cd ..
+          python - > deploy/massing-schema.txt <<'PY'
+          import glob, pyogrio, geopandas as gpd
+          for f in glob.glob('m/**/*.shp', recursive=True):
+              print(f, pyogrio.read_info(f))
+              g = gpd.read_file(f, max_features=8); print(g.drop(columns='geometry').to_string()); print(g.geometry.iloc[0].wkt[:300])
+          PY
+          ls -la m >> deploy/massing-schema.txt
+          git config user.name github-actions; git config user.email actions@github.com
+          git add deploy/massing-schema.txt; git commit -m "massing schema probe"; git pull --rebase origin main; git push
