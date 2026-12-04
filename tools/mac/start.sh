@@ -22,7 +22,7 @@ for i in $(seq 1 30); do curl -sf http://localhost:8787/api/health >/dev/null &&
 curl -sf http://localhost:8787/api/health >/dev/null || { echo "server did not start; see $LOG/server.log"; tail -20 "$LOG/server.log"; exit 1; }
 
 nohup cloudflared tunnel --no-autoupdate --url http://localhost:8787 > "$LOG/tunnel.log" 2>&1 &
-for i in $(seq 1 40); do URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG/tunnel.log" | head -1); [ -n "$URL" ] && break; sleep 1; done
+for i in $(seq 1 40); do URL=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG/tunnel.log" | head -1); [ -n "$URL" ] && break; sleep 1; done
 echo
 echo "Local:  http://localhost:8787"
 echo "Public: ${URL:-not ready yet, see $LOG/tunnel.log}"
