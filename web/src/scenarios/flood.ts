@@ -124,7 +124,14 @@ export class FloodModel {
     const lk = st.lake + st.wave * bell(t, st.hours * 0.6, st.hours);
     for (let c = 0; c < NX * NZ; c++) { if (this.lake[c]) continue; const d = lk - this.dem[c]; if (d > depth[c] && d > 0) { depth[c] = d; kind[c] = 3; } }
     if (m.pumps) for (const hs of HOTSPOTS) this.around(hs.lat, hs.lon, 80, (c) => { depth[c] = Math.max(0, depth[c] - 0.5); });
+    // only water above normal conditions counts: the rivers at base flow and the lake at its mean are not a flood
+    const nrm = this.normal(m); for (let c = 0; c < depth.length; c++) if (nrm[c] > 0) { depth[c] = Math.max(0, depth[c] - nrm[c]); if (depth[c] < 0.05) kind[c] = 0; }
     return { t, depth, kind };
+  }
+  private nrm: Float32Array | null = null;
+  private normal(m: FloodMeasures) {
+    if (this.nrm) return this.nrm; this.nrm = new Float32Array(NX * NZ);   // set first so the call below does not recurse
+    const calm: Storm = { ...STORMS[0], rainMm: 0, lake: 0, wave: 0 }, out = this.state(calm, { ...m, pumps: false }, 0); this.nrm = out.depth; return this.nrm;
   }
   /** Cumulative rain (mm) by hour t: most of it in the storm's final, heaviest stretch. */
   rain(st: Storm, t: number) {
