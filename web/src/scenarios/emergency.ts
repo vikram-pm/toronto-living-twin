@@ -1,6 +1,6 @@
 import { toX, toZ } from '../../../shared/geo.ts';
 import { DARK_SIGNAL_CAPACITY, egressTime, WALK } from './physics.ts';
-import { cellXZ, RESIDENT_M2, WORKER_M2, type Exposure } from './exposure.ts';
+import { cellXZ, RESIDENT_M2, workersIn, type Exposure } from './exposure.ts';
 
 /** Power failure and major-emergency response. Consequence and response only: who loses power, which signals go dark,
  *  who is stuck, how long an area takes to clear, where the hospitals are. It does not model the cause of an emergency. */
@@ -49,7 +49,7 @@ export function countZone(e: Exposure | null, z: Zone): ZoneCount {
   const out: ZoneCount = { buildings: 0, tall: 0, residents: 0, workers: 0, floor: 0, cityFloor: 0 }; if (!e) return out;
   for (let i = 0; i < e.w * e.h; i++) {
     if (!e.buildings[i]) continue; out.cityFloor += e.floor[i]; const [x, zz] = cellXZ(e, i); if ((x - z.x) ** 2 + (zz - z.z) ** 2 > z.r * z.r) continue;
-    out.buildings += e.buildings[i]; out.tall += e.tall[i]; out.floor += e.floor[i]; out.residents += e.resFloor[i] / RESIDENT_M2; out.workers += (e.floor[i] - e.resFloor[i]) / WORKER_M2;
+    out.buildings += e.buildings[i]; out.tall += e.tall[i]; out.floor += e.floor[i]; out.residents += e.resFloor[i] / RESIDENT_M2; out.workers += workersIn(e, i);
   }
   return out;
 }
