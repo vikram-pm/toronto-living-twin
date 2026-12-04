@@ -287,7 +287,7 @@
       "at": "2026-12-04",
       "result": "Typechecked; uses the same feed as ttc-vehicles"
     },
-    "limitations": "Only streets with TTC surface routes. Speeds include time stopped at transit stops, so they are compared with a typical clear-street TTC speed (about 20 km/h bus, 16 km/h streetcar), not the speed limit.",
+    "limitations": "Only streets with TTC surface routes. Each speed is a vehicle's last ~2 minutes of travel, stops and red lights included, so it is compared with a typical TTC trip speed (18 km/h bus, 14 km/h streetcar), not the speed limit. Parked vehicles are ignored.",
     "adapter": "transit-speed"
   },
   {
