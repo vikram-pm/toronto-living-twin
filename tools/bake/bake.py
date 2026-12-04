@@ -461,6 +461,22 @@ if os.path.exists(MP):
         new.append((float(mh[m]), None, None, None, src[4], src[5], False, on_[oname[m]] if m in oname else None, None))
     log('toronto massing parts', len(mg), 'overture kept', len(keep), 'of', len(bg))
     rows = [rows[k] for k in keep] + new; bg = np.concatenate([bg[keep], mg])
+# Exposure grid for the disaster scenarios: what stands in every 50 m square of the map, so impacts are counted citywide
+# without loading building tiles. float32 planes: buildings, floor area m2, residential floor area m2, large flat roofs, tall (>= 20 m).
+def exposure_grid():
+    import gzip
+    EX = 50.0; ex0, en0 = np.floor(X0 / EX) * EX, np.floor(N0 / EX) * EX; W, H = int(np.ceil((X1 - ex0) / EX)), int(np.ceil((N1 - en0) / EX))
+    c = shapely.get_coordinates(shapely.centroid(bg)); ar = shapely.area(bg)
+    hh = np.array([float(r[0]) if r[0] and r[0] > 2 else 8.0 for r in rows]); fl = np.maximum(1, np.round(hh / 3.3)); gfa = ar * fl
+    RES = {'apartments', 'house', 'residential', 'detached', 'semidetached_house', 'terrace', 'dormitory', 'bungalow'}
+    res = np.array([(r[4] == 'residential') or (r[5] in RES) for r in rows]) | ((hh <= 12) & (ar < 300))
+    ix, iy = ((c[:, 0] - ex0) // EX).astype(int), ((c[:, 1] - en0) // EX).astype(int); ok = (ix >= 0) & (iy >= 0) & (ix < W) & (iy < H); i = iy[ok] * W + ix[ok]
+    P = np.zeros((5, H * W), np.float32)
+    np.add.at(P[0], i, 1); np.add.at(P[1], i, gfa[ok]); np.add.at(P[2], i, (gfa * res)[ok]); np.add.at(P[3], i, ((ar > 2000) & (hh < 20))[ok]); np.add.at(P[4], i, (hh >= 20)[ok])
+    with gzip.open(f'{OUT}/exposure.bin.gz', 'wb', 6) as f: f.write(P.tobytes())
+    json.dump(dict(x0=float(ex0), n0=float(en0), cell=EX, w=W, h=H, planes=['buildings', 'floor_m2', 'res_floor_m2', 'big_flat_roofs', 'tall']), open(f'{OUT}/exposure.json', 'w'))
+    log('exposure grid', W, 'x', H, 'buildings', int(P[0].sum()), 'floor km2', round(float(P[1].sum()) / 1e6, 1))
+exposure_grid()
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
