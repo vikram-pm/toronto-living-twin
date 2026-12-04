@@ -30,7 +30,7 @@ export class App {
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     // One side panel, like Google Maps: search on top, the city's title and weather, tool tabs, then whatever is open —
     // the activity feed, a tool (layers, places, risk, disasters…) or the details of something picked on the map.
-    const tab = (id: string, icon: string, label: string, key: string, fn?: () => void) => h('button', { class: 'ib tab', id: 'b-' + id, title: `${label}  ${key}`, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon), h('span', {}, label));
+    const tab = (id: string, icon: string, label: string, key: string, fn?: () => void) => h('button', { class: 'ib tab', id: 'b-' + id, title: `${label}  ${key}`, 'aria-label': label, onclick: fn ?? (() => { const had = !!this.sel; this.select(null); if (had && this.open === id) return; this.toggle(id); }) }, svg(icon), h('span', {}, label));
     const side = h('div', { class: 'side', role: 'complementary', 'aria-label': 'Living Toronto' },
       h('div', { class: 'side-top' }, h('button', { class: 'sbox', 'aria-label': 'Search', onclick: () => this.toggle('search') }, svg(I.search), h('span', {}, 'Search Toronto'), h('kbd', {}, '/')),
         btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
