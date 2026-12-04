@@ -450,10 +450,15 @@ if os.path.exists(MP):
     for o, m, a in zip(oi, mi, ia):   # a part inherits from the Overture building that holds most of it, only if that building is about its size
         if a > best.get(m, (None, 0))[1] and a >= 0.6 * marea[m] and BAREA0[o] <= 8 * marea[m]: best[m] = (o, a)
     keep = np.flatnonzero(cov < 0.4)
+    # names from OpenStreetMap (well kept downtown; Overture mislabels some towers): smallest named OSM building holding the part
+    og = [g for g, *_ in L['named_building']]; on_ = [nm for _, nm, *_ in L['named_building']]; pi, gi = STRtree(og).query(shapely.point_on_surface(mg), predicate='within')
+    oname = {}
+    for p_, g_ in zip(pi, gi):
+        if p_ not in oname or og[g_].area < og[oname[p_]].area: oname[p_] = g_
     new = []
     for m in range(len(mg)):
         o = best.get(m, (None, 0))[0]; src = rows[o] if o is not None else (None,) * 9
-        new.append((float(mh[m]), None, None, None, src[4], src[5], False, src[7], None))
+        new.append((float(mh[m]), None, None, None, src[4], src[5], False, on_[oname[m]] if m in oname else None, None))
     log('toronto massing parts', len(mg), 'overture kept', len(keep), 'of', len(bg))
     rows = [rows[k] for k in keep] + new; bg = np.concatenate([bg[keep], mg])
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
