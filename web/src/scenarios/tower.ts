@@ -45,6 +45,7 @@ export const ASSUME = {
   preMove: 120,           // s between alarm and people moving, staffed venue with PA (SFPE range 1-3 min)
   fsArrive: 384,          // s alarm to first truck: NFPA 1710 call processing + turnout + 4 min travel
   fsUp: 240,              // s for firefighters to ride up and set up an attack
+  fsClimb: 2100,          // s to climb 1,776 steps with gear when the elevators are out (assumption; charity climbs unladen take 30-40 min)
   ceilingH: 3.5, floorA: 900, rSpr: 2.2, rti: 50, tAct: 68 + 273,
 };
 
@@ -80,15 +81,15 @@ const sigmaZ = (x: number) => 0.14 * x * (1 + 0.0003 * x) ** -0.5;   // Briggs u
 export const sigmaY = (x: number) => 0.16 * x * (1 + 0.0004 * x) ** -0.5;
 export function smokeGround(H: number, QcMW: number, u: number) { const b = briggs(QcMW, u); for (let x = 50; x < 40000; x *= 1.05) if (sigmaZ(x) * 2.15 >= H + b.rise(x)) return x; return Infinity; }
 
-export interface TowerStep { t: number; Q: number; layer: number; jet: number; inPod: number; onStairs: number; inCars: number; down: number; untenable: boolean; glassBroken: boolean }
-export interface TowerRun { steps: TowerStep[]; alarmS: number; sprinklerS: number | null; arriveS: number; attackS: number; outS: number | null; cordonS: number; innerR: number; untenableS: number | null; peakMW: number; glassS: number | null; people: number; exposed: number; roofMW: number; cordonR: number; glass: ReturnType<typeof glassCordon>; smokeKm: number }
+export interface TowerStep { t: number; Q: number; Qroom: number; layer: number; jet: number; inPod: number; onStairs: number; inCars: number; down: number; untenable: boolean; glassBroken: boolean }
+export interface TowerRun { steps: TowerStep[]; alarmS: number; sprinklerS: number | null; arriveS: number; attackS: number; outS: number | null; cordonS: number; innerR: number; untenableS: number | null; peakMW: number; glassS: number | null; debrisS: number | null; people: number; exposed: number; roofMW: number; cordonR: number; glass: ReturnType<typeof glassCordon>; smokeKm: number }
 
 /** Run the incident for 90 minutes in 5 s steps. */
 export function towerRun(f: TowerFire, m: TowerMeasures, people: number, u10: number, dmg: TowerDamage = NO_DAMAGE): TowerRun {
   const A = ASSUME, dt = 5, H = A.ceilingH, steps: TowerStep[] = [];
   let Q = 0, Tl = T0, layer = H, alarm: number | null = null, spr: number | null = null, untS: number | null = null, glassS: number | null = null, hold = 0, peak = 0;
   let inPod = people, stairsQ: number[] = [], inCars = 0, down = 0, nextTrip = 0, carsOut: { t: number; n: number }[] = [], outS: number | null = null;
-  const arrive = () => (alarm ?? 0) + A.fsArrive, attack = () => arrive() + A.fsUp, cars = () => (m.elevators && !dmg.elevatorsOut ? 6 : 0), roofMW = dmg.roofFire ? 6 : 0; let exposed = 0, roofQ = 0;
+  const arrive = () => (alarm ?? 0) + A.fsArrive, attack = () => arrive() + (dmg.elevatorsOut ? A.fsClimb : A.fsUp), cars = () => (m.elevators && !dmg.elevatorsOut ? 6 : 0), roofMW = dmg.roofFire ? 6 : 0; let exposed = 0, roofQ = 0;
   const occ = Math.min(f.level, TOWER.lookout), stairCap = A.stairFlow * A.stairWidth * (dmg.stairSmoke ? 0.5 : 1), descent = 1776 / A.stepsPerS, trip = (2 * occ) / 6.1 + A.loadS;   // people are on the pod levels even when the fire is in the mast
   for (let t = 0; t <= 5400; t += dt) {
     // fire: t-squared growth, held by sprinklers, limited by fuel/ventilation, then knocked down after firefighters start their attack
@@ -113,10 +114,10 @@ export function towerRun(f: TowerFire, m: TowerMeasures, people: number, u10: nu
     const before = stairsQ.length; stairsQ = stairsQ.filter((x) => x > t); down += (before - stairsQ.length) / 10;
     const onStairs = stairsQ.length / 10;
     if (outS == null && people > 0 && inPod < 0.5 && onStairs < 0.5 && inCars < 0.5 && alarm != null) outS = t;
-    steps.push({ t, Q: Q + roofQ, layer, jet: j.dT, inPod, onStairs, inCars, down, untenable: layer < 2, glassBroken: glassS != null && t >= glassS && t < attack() + 600 });
+    steps.push({ t, Q: Q + roofQ, Qroom: Q, layer, jet: j.dT, inPod, onStairs, inCars, down, untenable: layer < 2, glassBroken: glassS != null && t >= glassS && t < attack() + 600 });
   }
   const glass = glassCordon(f.level, u10, dmg.roofFire), cordon = (alarm ?? 0) + (m.cordon ? 180 : A.fsArrive + 600);
-  return { steps, alarmS: alarm ?? 0, sprinklerS: spr, arriveS: arrive(), attackS: attack(), outS, cordonS: cordon, untenableS: untS, peakMW: peak / 1000, glassS, people, exposed: Math.round(exposed), roofMW, cordonR: glass.radius, innerR: f.glass ? 200 : 150, glass, smokeKm: smokeGround(f.level, (0.7 * peak) / 1000, windAt(u10, f.level)) / 1000 };
+  return { steps, alarmS: alarm ?? 0, sprinklerS: spr, arriveS: arrive(), attackS: attack(), outS, cordonS: cordon, untenableS: untS, peakMW: peak / 1000, glassS, debrisS: dmg.roofFire ? 60 : null, people, exposed: Math.round(exposed), roofMW, cordonR: glass.radius, innerR: f.glass ? 200 : 150, glass, smokeKm: smokeGround(f.level, (0.7 * peak) / 1000, windAt(u10, f.level)) / 1000 };
 }
 export const stepAt = (r: TowerRun, min: number) => r.steps[Math.max(0, Math.min(r.steps.length - 1, Math.round((min * 60) / 5)))];
 
@@ -129,5 +130,6 @@ export function smokeFootprint(H: number, QcMW: number, u: number) {
 }
 
 /** Cordon radius at time s: none before it goes up, a 200 m responder perimeter, widened to the glass-fall distance once windows fail. */
-export const cordonAt = (r: TowerRun, s: number) => (s < r.cordonS ? 0 : r.glassS != null && s >= r.glassS ? r.cordonR : r.innerR);
-export const finalCordon = (r: TowerRun) => (r.glassS != null ? r.cordonR : r.innerR);
+const fallS = (r: TowerRun) => Math.min(r.glassS ?? Infinity, r.debrisS ?? Infinity);
+export const cordonAt = (r: TowerRun, s: number) => (s < r.cordonS ? 0 : s >= fallS(r) ? r.cordonR : r.innerR);
+export const finalCordon = (r: TowerRun) => (isFinite(fallS(r)) ? r.cordonR : r.innerR);
