@@ -98,3 +98,4 @@ body:not(.side-closed) .tbar{width:min(620px,calc(100vw - 460px))}
 .sc-tlab{grid-area:lab;display:flex;align-items:baseline;gap:8px;margin-top:4px}.sc-t{font-variant-numeric:tabular-nums;font-weight:600}.sc-ph{color:var(--dim);font-size:12px}
 .sc-band{position:relative;height:3px;margin:3px 0 0}.sc-band::after{content:"";position:absolute;top:0;bottom:0;left:var(--w0,0%);width:calc(var(--w1,0%) - var(--w0,0%));min-width:3px;border-radius:2px;background:#6fb3e8}
 .sc-ticks{position:relative}.sc-ev{position:absolute;left:var(--w0,0%);color:#9ccbee}
+.sc-key{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--faint)}.sc-key i{width:14px;height:3px;border-radius:2px;background:#6fb3e8}
