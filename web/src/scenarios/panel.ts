@@ -93,7 +93,7 @@ export class Scenarios {
   private phase() { const [w0, w1] = this.window(), t = this.t, ev = this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage';
     return t < w0 ? `before the ${ev}` : t <= w1 ? `${ev} under way` : `${t - w1} h after the ${ev} ends`; }
   private paintTrack(sl: HTMLInputElement) { const [a, b] = this.range(), [w0, w1] = this.window(), pc = (v: number) => ((Math.min(b, Math.max(a, v)) - a) / Math.max(1, b - a)) * 100;
-    sl.style.setProperty('--p', pc(this.t) + '%'); sl.style.setProperty('--w0', pc(w0) + '%'); sl.style.setProperty('--w1', pc(w1) + '%'); }
+    const st = (sl.parentElement ?? sl).style; st.setProperty('--p', pc(this.t) + '%'); st.setProperty('--w0', pc(w0) + '%'); st.setProperty('--w1', pc(w1) + '%'); }
   private rainRate() { if (!this.flood || this.t <= 0) return 0; return Math.max(0, this.flood.rain(this.storm, this.t + 0.5) - this.flood.rain(this.storm, Math.max(0, this.t - 0.5))); }
 
   private async ensure() {
@@ -181,7 +181,7 @@ export class Scenarios {
       b > a ? h('div', { class: 'sc-time' }, h('button', { class: 'sc-play', 'aria-label': this.playing ? 'Pause' : 'Play', title: this.playing ? 'Pause' : 'Play', onclick: () => { if (!this.playing && this.t >= b) { this.t = a; this.tf = a; } this.playing = !this.playing; this.active = true; this.dirty = true; this.render(d); } }, ico(this.playing ? PAUSE : PLAY)),
         h('div', { class: 'sc-track' }, h('input', { type: 'range', min: String(a), max: String(b), step: '1', value: String(this.t), 'aria-label': 'Time in the scenario', 'aria-valuetext': hrs(this.t) + ', ' + this.phase(),
           oninput: (e: Event) => { const el = e.target as HTMLInputElement; if (this.playing) { this.playing = false; const pb = d.querySelector('.sc-play'); pb?.replaceChildren(ico(PLAY)); pb?.setAttribute('aria-label', 'Play'); } this.t = +el.value; this.tf = this.t; this.active = true; this.dirty = true; this.updateNow(d); } }),
-          h('div', { class: 'sc-ticks', 'aria-hidden': 'true' }, h('span', {}, hrs(a)), h('span', {}, hrs(b)))),
+          h('div', { class: 'sc-band', 'aria-hidden': 'true' }), h('div', { class: 'sc-ticks', 'aria-hidden': 'true' }, h('span', {}, hrs(a)), h('span', { class: 'sc-ev' }, this.kind === 'flood' ? 'rain' : this.kind === 'snow' ? 'snowfall' : 'outage'), h('span', {}, hrs(b)))),
         h('div', { class: 'sc-tlab' }, h('b', { class: 'sc-t' }, hrs(this.t)), h('span', { class: 'sc-ph' }, this.phase()))) : null,
       h('div', { class: 'sc-now' }),
       h('div', { class: 'dh' }, h('h2', {}, 'Response plan')),
