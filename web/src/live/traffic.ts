@@ -19,6 +19,8 @@ const KINDS: [string, number][] = [['sedan', 0.33], ['suv', 0.3], ['hatch', 0.14
 
 export class Traffic {
   group = new THREE.Group(); on = true; count = 0;
+  /** scenario hook: speed factor for a street at a point (1 normal, below 1 slower, −1 closed) */
+  extra: ((x: number, z: number, mat: number) => number) | null = null;
   /** per grid cell: speed ratio (1 free, 0 stopped); -1 closed */
   private cond = new Map<number, number>(); private stamp = ''; private phase = new WeakMap<RoadRun, Float64Array>(); private fsm = new WeakMap<RoadRun, number>();
   /** the same grid as a texture the road shader colours streets with (R speed ratio, G measured, B closed) */
@@ -73,7 +75,8 @@ export class Traffic {
     if (lw < 1.8) return;
     // live condition along this street: mean of measured cells it passes (closed cells count as stopped)
     let fs = 0, fn = 0; for (let i = 0; i < r.n; i += 2) { const v = this.at(r.x[i], r.z[i]); if (v !== undefined) { fs += Math.max(0, v); fn++; } }
-    const ft = fn ? Math.max(0.12, fs / fn) : 1, fp = this.fsm.get(r) ?? ft, f = fp + (ft - fp) * Math.min(1, this.dt / 6); this.fsm.set(r, f);   // ease over ~6 s so cars close up instead of jumping
+    const mid = r.n >> 1, ex = this.extra ? this.extra(r.x[mid], r.z[mid], m) : 1;
+    const ft = (fn ? Math.max(0.12, fs / fn) : 1) * (ex < 0 ? 0.05 : ex), fp = this.fsm.get(r) ?? ft, f = fp + (ft - fp) * Math.min(1, this.dt / 6); this.fsm.set(r, f);   // ease over ~6 s so cars close up instead of jumping
     const gap = (m === 32 ? 42 : m === 31 ? 38 : 74) * (0.45 + 0.55 * f), den = Math.min(0.97, den0 * (m === 32 ? 0.95 : m === 31 ? 0.7 : 0.42) * (1 + (1 - f) * 1.4)), S0 = r.s[0], S1 = r.s[r.n - 1], R2 = R * R;
     let ph = this.phase.get(r); if (!ph) { ph = new Float64Array(n); for (let i = 0; i < n; i++) ph[i] = t * (m === 32 ? 24 : m === 31 ? 10 : 7.5); this.phase.set(r, ph); }
     for (let ln = 0; ln < n; ln++) {
@@ -89,7 +92,7 @@ export class Traffic {
         const k = (s - r.s[seg]) / Math.max(0.01, r.s[seg + 1] - r.s[seg]), ix = r.x[seg] + (r.x[seg + 1] - r.x[seg]) * k, iz = r.z[seg] + (r.z[seg + 1] - r.z[seg]) * k;
         const rx = r.rx[seg] + (r.rx[seg + 1] - r.rx[seg]) * k, rz = r.rz[seg] + (r.rz[seg + 1] - r.rz[seg]) * k, X = ix + rx * off, Z = iz + rz * off;
         if ((X - fx) ** 2 + (Z - fz) ** 2 > R2) continue;
-        if (this.at(X, Z) === -1) continue;   // closed by the City
+        if (this.at(X, Z) === -1 || (this.extra && this.extra(X, Z, m) < 0)) continue;   // closed by the City, or by a scenario (flooded, snowed in)
         const tx = (r.x[seg + 1] - r.x[seg]) * dir, tz = (r.z[seg + 1] - r.z[seg]) * dir, Y = r.y[seg] + (r.y[seg + 1] - r.y[seg]) * k + 0.03;
         const hk = h11(ci * 1.37 + ln * 5.1 + r.info), kind = this.kind(hk, m);
         this.q.setFromAxisAngle(this.up, Math.atan2(-tx, -tz)); this.m.compose(this.p.set(X, Y, Z), this.q, this.one);
