@@ -8,12 +8,14 @@ mkdir -p "$G/osm" "$G/overture" "$G/hag" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 V=$ROOT/.geo/venv; [ -x "$V/bin/python" ] || { uv venv -q --python 3.12 "$V"; uv pip install -q --python "$V/bin/python" -r tools/bake/requirements.txt; }
 PY=$V/bin/python
 get() { [ -s "$2" ] || curl -fsSL --retry 6 --retry-all-errors --retry-delay 20 --retry-max-time 900 -o "$2.part" "$1" && mv "$2.part" "$2"; }   # retries outages (refused connections too)
+# OSM extracts: Geofabrik first, the openstreetmap.fr mirror if Geofabrik refuses connections (it sometimes blocks CI runners).
+osm() { [ -s "$3" ] || curl -fsSL --retry 2 --retry-all-errors --retry-delay 10 -o "$3.part" "https://download.geofabrik.de/north-america/$1-latest.osm.pbf" && mv "$3.part" "$3" || get "https://download.openstreetmap.fr/extracts/north-america/$2-latest.osm.pbf" "$3"; }
 # OpenStreetMap: Ontario extract, cut to the city bounds (tools/bake/geo.py) so the parse stays small.
-mkdir -p "$ROOT/.geo/osm"; get https://download.geofabrik.de/north-america/canada/ontario-latest.osm.pbf "$ROOT/.geo/osm/ontario.osm.pbf"
+mkdir -p "$ROOT/.geo/osm"; osm canada/ontario canada/ontario "$ROOT/.geo/osm/ontario.osm.pbf"
 BB=$(cd tools/bake && "$PY" -c "from geo import *; print(f'{W-0.1},{S-0.08},{E+0.1},{N+0.08}')")
 if [ "$REGION" = niagara ]; then
   # The Falls sit on the border: add New York State for the US side of the river.
-  get https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf "$ROOT/.geo/osm/new-york.osm.pbf"
+  osm us/new-york us/new_york "$ROOT/.geo/osm/new-york.osm.pbf"
   [ -s "$G/osm/city.osm.pbf" ] || { osmium extract --overwrite -b "$BB" --strategy smart "$ROOT/.geo/osm/ontario.osm.pbf" -o "$G/osm/on.osm.pbf"; osmium extract --overwrite -b "$BB" --strategy smart "$ROOT/.geo/osm/new-york.osm.pbf" -o "$G/osm/ny.osm.pbf"; osmium merge --overwrite "$G/osm/on.osm.pbf" "$G/osm/ny.osm.pbf" -o "$G/osm/city.osm.pbf"; }
 else
   [ -s "$G/osm/city.osm.pbf" ] || osmium extract --overwrite -b "$BB" --strategy smart "$ROOT/.geo/osm/ontario.osm.pbf" -o "$G/osm/city.osm.pbf"
