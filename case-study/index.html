@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living Toronto: climate risk and disaster digital twin · Case study · Vikram Seenivasan</title>
+<meta name="description" content="Case study: a live 3D digital twin of Toronto where floods, snowstorms, outages and a CN Tower fire follow real physics, and response plans can be compared.">
+<meta property="og:title" content="Living Toronto: climate risk and disaster digital twin">
+<meta property="og:image" content="https://vikram-pm.github.io/toronto-living-twin/case-study/img/hero.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Raleway:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f172a;--dim:#5b6478;--line:#e3e8f2;--acc:#2f69ff;--bg:#f6f8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,sans-serif}
+.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:rgba(246,248,255,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}.top .cta{color:#fff;background:linear-gradient(180deg,#3d74ff,#1f3fe0);padding:8px 14px;border-radius:999px}
+header{max-width:960px;margin:0 auto;padding:48px 24px 8px}
+.eyebrow{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+h1{font:900 clamp(34px,6vw,58px)/1.02 Raleway,sans-serif;letter-spacing:-.02em;margin:10px 0 14px}
+.lead{font-size:19px;color:var(--dim);max-width:720px;margin:0}
+.by{margin-top:14px;font-size:14px;color:var(--dim)}
+.hero{max-width:1100px;margin:28px auto 0;padding:0 24px}.hero img{width:100%;border-radius:22px;display:block;box-shadow:0 30px 60px -30px rgba(14,42,197,.35)}
+.hero p{font-size:13px;color:var(--dim);margin:8px 4px 0}
+main{max-width:820px;margin:0 auto;padding:24px 24px 80px}
+h2{font:800 28px/1.15 Raleway,sans-serif;margin:56px 0 12px;letter-spacing:-.01em}
+.tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:14px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}
+th{font-weight:600;background:#f1f4fc}thead th:empty{display:none}
+code{font-size:13px;background:#eef2fb;padding:1px 5px;border-radius:5px}
+a{color:var(--acc)}figure{margin:24px 0}figure img{width:100%;border-radius:14px;border:1px solid var(--line);display:block}
+figcaption{font-size:13.5px;color:var(--dim);margin-top:8px}.arch{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px}
+li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding:30px}
+</style></head><body>
+<nav class="top"><a href="https://vikram-pm.github.io/">← Vikram Seenivasan</a><a class="cta" href="https://vikram-pm.github.io/toronto-living-twin/">Open the live twin</a></nav>
+<header><div class="eyebrow">Case study · Digital twin · Climate and disaster risk</div>
+<h1>Living Toronto</h1>
+<p class="lead">A live 3D digital twin of Toronto where floods, snowstorms, outages and a CN Tower fire follow real physics, and every response plan can be switched on and compared.</p>
+<div class="by">Vikram Seenivasan · Personal project · December 2026</div></header>
+<div class="hero"><img src="img/hero.jpg" alt="Downtown Toronto skyline at golden hour, rendered in Blender from the twin's OpenUSD export"><p>Downtown Toronto rendered in Blender (Cycles) from the twin's nightly OpenUSD export.</p></div>
+<main><h2>Overview</h2>
+<p>Living Toronto is a live 3D digital twin of Toronto that answers two questions with physics, not guesses: which buildings and mortgages a flood puts at risk, and what a disaster does to the city and how a response plan changes the outcome.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Role</td>
+<td>Product manager and builder: discovery, scope, UX, scenario models, build and launch</td>
+</tr>
+<tr>
+<td>Type</td>
+<td>Personal project, synthetic loan book, public data only</td>
+</tr>
+<tr>
+<td>Built with</td>
+<td>Three.js, TypeScript, Node, Python data bake, GitHub Actions, OpenUSD export, Blender (Cycles)</td>
+</tr>
+<tr>
+<td>Live</td>
+<td><a href="https://vikram-pm.github.io/toronto-living-twin/">vikram-pm.github.io/toronto-living-twin</a></td>
+</tr>
+<tr>
+<td>Scenarios</td>
+<td>Flood, snowstorm, power outage, area evacuation, CN Tower fire, planned demolition</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Problem and users</h2>
+<p>Climate and disaster risk in Toronto is studied in separate silos: flood maps, snow plans, outage reports and loan books rarely meet in one place, and almost none show what a response plan actually changes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>User</th>
+<th>What they need</th>
+<th>What they get today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bank credit-risk analyst</td>
+<td>Which mortgaged buildings sit in flood water, and the dollar exposure</td>
+<td>Static flood zones, no link to the loan book</td>
+</tr>
+<tr>
+<td>City emergency planner</td>
+<td>What a storm, outage or fire does to people, roads and hospitals, hour by hour</td>
+<td>Reports after the event; separate tools per hazard</td>
+</tr>
+<tr>
+<td>Residents and media</td>
+<td>A plain view of what happens and why</td>
+<td>News photos, no cause and effect</td>
+</tr>
+</tbody>
+</table></div>
+<p>The gap: a single, live view of the city where each hazard follows real physics and each response can be switched on and compared.</p>
+<h2>Discovery and key decisions</h2>
+<p>The product started as a climate-risk view of a mortgage book and grew, through user feedback, into a disaster twin where physics drives every number.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Options weighed</th>
+<th>Chosen, and why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Theme</td>
+<td>Banking, generic city, Toronto</td>
+<td>Toronto climate risk on collateral: ties finance to a real, local problem</td>
+</tr>
+<tr>
+<td>Look</td>
+<td>Static map, dashboard, live 3D city</td>
+<td>Live 3D miniature city: people grasp a flood or a cordon at a glance</td>
+</tr>
+<tr>
+<td>Building data</td>
+<td>Overture Maps only, OpenStreetMap</td>
+<td>City of Toronto 3D Massing inside the city, Overture beyond it: official heights where they exist</td>
+</tr>
+<tr>
+<td>Traffic</td>
+<td>Paid API, simulated cars</td>
+<td>Speeds derived from live TTC vehicle positions plus City road closures: free and real</td>
+</tr>
+<tr>
+<td>Hosting</td>
+<td>Paid cloud, free cloud VM</td>
+<td>Mac + Cloudflare tunnel now, behind a fixed GitHub Pages link; free cloud VM next</td>
+</tr>
+<tr>
+<td>Layout</td>
+<td>Floating panels, separate risk panel</td>
+<td>One Google Maps-style side panel, Climate risk and Disasters first</td>
+</tr>
+<tr>
+<td>Hazard depth</td>
+<td>Coloured zones, real physics</td>
+<td>Published engineering correlations for every effect, assumptions listed in the UI</td>
+</tr>
+<tr>
+<td>Attack scenarios</td>
+<td>Model blast and impact, model response only</td>
+<td>Response only: fire, evacuation, cordon, hospitals; no weapon or structural-failure modelling</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Solution</h2>
+<p>One side panel drives the whole city: pick a hazard, scrub its timeline, switch on a response plan, and the 3D scene, traffic and numbers change together.</p>
+<ul>
+<li><strong>Climate risk:</strong> the sample mortgage book coloured by flood exposure, with today, a 2019-record lake and a 100-year storm; dollar exposure by river and waterfront, and a plain-language question box over the book.</li>
+<li><strong>Flood:</strong> Hurricane Hazel (1954), the July 8, 2013 storm and record lake plus storm. Water rises and flows on the terrain, coloured by danger to people; cars stall, slide or float; road closures feed the live traffic.</li>
+<li><strong>Snowstorm:</strong> the 1999 blizzard and others. Snow depth by road class, roof load against the building code, and an animated braking test at 50 km/h on dry road against the storm's surface.</li>
+<li><strong>Power and emergency:</strong> the 2003 blackout and a west-end transformer fire, with dark signals slowing traffic; plus evacuating any area, with walkers queueing at each exit.</li>
+<li><strong>CN Tower fire:</strong> three events (kitchen fire, the 2017 antenna fire, a major pod incident) with flames, smoke on the live wind, falling glass and debris, the six outside elevators, fire trucks, ambulances, a cordon and an incident report from ignition.</li>
+<li><strong>Demolition:</strong> a planned implosion of a fictional 40-storey tower, with the collapse, rubble pile, dust surge and exclusion zone.</li>
+<li><strong>Compare:</strong> every scenario shows no response against your plan, side by side.</li>
+</ul>
+<figure><img src='img/fire.jpg' alt='CN Tower major incident at minute 9: roof fire, falling debris and smoke carried on the live wind' loading='lazy'><figcaption>CN Tower major incident at minute 9: roof fire, falling debris and smoke carried on the live wind</figcaption></figure>
+<figure><img src='img/smoke.jpg' alt='Kitchen fire with the response plan on: the purple band is where smoke reaches street level downwind' loading='lazy'><figcaption>Kitchen fire with the response plan on: the purple band is where smoke reaches street level downwind</figcaption></figure>
+<figure><img src='img/demo.jpg' alt='Planned demolition of a fictional tower, 25 seconds after the collapse starts: the dust surge spreads along the streets' loading='lazy'><figcaption>Planned demolition of a fictional tower, 25 seconds after the collapse starts: the dust surge spreads along the streets</figcaption></figure>
+<h2>Architecture and data</h2>
+<p>Open city data is baked nightly into tiles, live feeds pass through a small Node server, and all scenario physics runs in the visitor's browser, so a scenario costs nothing to serve.</p>
+<figure class='wide'><svg class='arch' viewBox='0 0 760 436' role='img' aria-label='Architecture: open data and live feeds flow through a bake and a server into the browser, where the physics runs' font-size='13' font-family='Inter, system-ui, sans-serif'><defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#a7b0c0'/></marker></defs><text x='24' y='30' font-size='15' font-weight='600' fill='#0f172a'>Data flows in; the physics runs in the browser</text><g fill='none' stroke='#a7b0c0' stroke-width='1.25'><path d='M224 104H278' marker-end='url(#a)'/><path d='M380 148V178' marker-end='url(#a)'/><path d='M224 224H278' marker-end='url(#a)'/><path d='M480 224H534' marker-end='url(#a)'/><path d='M380 268V338' marker-end='url(#a)'/><path d='M480 376H534' marker-end='url(#a)'/></g><rect x='24' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='84' font-weight='600' fill='#0f172a'>City data (nightly)</text><text x='36' y='100' font-size='11.5' fill='#5b6478'>City of Toronto 3D Massing</text><text x='36' y='116' font-size='11.5' fill='#5b6478'>Overture, OpenStreetMap</text><text x='36' y='132' font-size='11.5' fill='#5b6478'>Terrain and roads</text><rect x='24' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='204' font-weight='600' fill='#0f172a'>Live feeds</text><text x='36' y='220' font-size='11.5' fill='#5b6478'>TTC, aircraft, ships</text><text x='36' y='236' font-size='11.5' fill='#5b6478'>Bike Share, weather, lake</text><text x='36' y='252' font-size='11.5' fill='#5b6478'>City road restrictions</text><rect x='280' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='84' font-weight='600' fill='#0f172a'>Data bake</text><text x='292' y='100' font-size='11.5' fill='#5b6478'>GitHub Actions + Python</text><text x='292' y='116' font-size='11.5' fill='#5b6478'>City tiles</text><text x='292' y='132' font-size='11.5' fill='#5b6478'>Exposure grid, 50 m cells</text><rect x='280' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='204' font-weight='600' fill='#0f172a'>Node server</text><text x='292' y='220' font-size='11.5' fill='#5b6478'>Feed adapters</text><text x='292' y='236' font-size='11.5' fill='#5b6478'>Alerts and road rules</text><text x='292' y='252' font-size='11.5' fill='#5b6478'>Serves tiles and the app</text><rect x='536' y='52' width='200' height='260' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='76' font-weight='600' fill='#0f172a'>Browser (Three.js)</text><rect x='552' y='88' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='112' font-weight='600' fill='#0f172a'>3D city engine</text><text x='564' y='128' font-size='11.5' fill='#5b6478'>buildings, roads, cars</text><rect x='552' y='156' width='168' height='72' rx='8' fill='#2f69ff' fill-opacity='0.1' stroke='#2f69ff' stroke-width='2'/><text x='564' y='180' font-weight='600' fill='#0f172a'>Scenario models</text><text x='564' y='196' font-size='11.5' fill='#5b6478'>physics per hazard</text><text x='564' y='212' font-size='11.5' fill='#5b6478'>62 automated tests</text><rect x='552' y='240' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='264' font-weight='600' fill='#0f172a'>Side panel</text><text x='564' y='280' font-size='11.5' fill='#5b6478'>risk, hazards, compare</text><rect x='280' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='364' font-weight='600' fill='#0f172a'>Mac + tunnel</text><text x='292' y='380' font-size='11.5' fill='#5b6478'>runs the live server</text><text x='292' y='396' font-size='11.5' fill='#5b6478'>cloud VM next</text><rect x='536' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='364' font-weight='600' fill='#0f172a'>GitHub Pages</text><text x='548' y='380' font-size='11.5' fill='#5b6478'>fixed public link</text><text x='548' y='396' font-size='11.5' fill='#5b6478'>embeds the live app</text></svg></figure>
+<p>The bake merges the City of Toronto 3D Massing with Overture Maps and OpenStreetMap and builds a 50 m exposure grid of floor area and people; the scenario models read that grid in the browser.</p>
+<h2>OpenUSD and Blender</h2>
+<p>The same baked city is exported to OpenUSD every night, so the twin is not locked into the web viewer: it opens in Blender, NVIDIA Omniverse or usdview.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Converter (Python, <code>pxr</code>)</td>
+<td>Turns the baked city tiles into a USD stage on each nightly bake in GitHub Actions</td>
+</tr>
+<tr>
+<td>Stage layout</td>
+<td>Root <code>toronto.usda</code> (defaultPrim <code>/Toronto</code>, Y-up, metres, origin at King &amp; Bay) that sublayers <code>buildings.usdc</code>, <code>water.usdc</code> and <code>terrain.usdc</code></td>
+</tr>
+<tr>
+<td>Composition</td>
+<td>One sublayer per source, so buildings, water or terrain can be swapped or overridden on their own</td>
+</tr>
+<tr>
+<td>Attributes</td>
+<td>Vertex colours (<code>displayColor</code>) carry surface and facade types</td>
+</tr>
+<tr>
+<td>Releases</td>
+<td>Two downloads: downtown (2.5 km around King &amp; Bay) and the full city</td>
+</tr>
+<tr>
+<td>Blender render</td>
+<td>A script imports the stage and renders downtown at golden hour in Cycles, from over the lake or a high aerial view</td>
+</tr>
+</tbody>
+</table></div>
+<p>Why it matters: OpenUSD's layered composition lets each data source stay independent, the same idea a production digital twin uses to merge city, utility and sensor data.</p>
+<h2>Physics behind each scenario</h2>
+<p>Every effect on screen comes from a published engineering method; where a number had to be assumed, the panel says so.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Effect</th>
+<th>Method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flood</td>
+<td>Runoff and pooling</td>
+<td>SCS curve number on 40 m terrain cells; water fills depressions up to their spill level</td>
+</tr>
+<tr>
+<td>Flood</td>
+<td>River peaks, depth, speed</td>
+<td>Rational method and Manning's equation along the Don and Humber</td>
+</tr>
+<tr>
+<td>Flood</td>
+<td>Danger to people</td>
+<td>DEFRA FD2320 hazard rating: depth × (speed + 0.5)</td>
+</tr>
+<tr>
+<td>Flood</td>
+<td>Cars</td>
+<td>Buoyancy and drag against tyre friction: stall at 30 cm, float near 45 cm</td>
+</tr>
+<tr>
+<td>Flood</td>
+<td>Damage</td>
+<td>Depth-damage curve per m² of floor</td>
+</tr>
+<tr>
+<td>Snow</td>
+<td>Roads and roofs</td>
+<td>City plow service levels by road class; snowpack weight against the Ontario Building Code</td>
+</tr>
+<tr>
+<td>Snow</td>
+<td>Collisions</td>
+<td>Stopping distance with 1.5 s reaction and tyre friction (dry 0.7 to ice 0.1); impact speed and energy</td>
+</tr>
+<tr>
+<td>Outage</td>
+<td>Traffic</td>
+<td>Dark signals as all-way stops, about 45 % of capacity (Highway Capacity Manual)</td>
+</tr>
+<tr>
+<td>Evacuation</td>
+<td>Crowds</td>
+<td>SFPE flow of 1.3 people per metre per second; walking speed falls with crowd density</td>
+</tr>
+<tr>
+<td>Tower fire</td>
+<td>Fire and sprinklers</td>
+<td>t-squared fire growth; Alpert ceiling jet heating a sprinkler link (RTI 50, 68 °C)</td>
+</tr>
+<tr>
+<td>Tower fire</td>
+<td>Smoke</td>
+<td>Zukoski plume filling the level; Briggs plume rise and urban dispersion outside, on the live wind</td>
+</tr>
+<tr>
+<td>Tower fire</td>
+<td>Glass and debris</td>
+<td>Gravity and quadratic drag in a power-law wind; sets the cordon</td>
+</tr>
+<tr>
+<td>Tower fire</td>
+<td>Getting people down</td>
+<td>6 elevators at 22 km/h, 1,776 steps at SFPE stair flow</td>
+</tr>
+<tr>
+<td>Demolition</td>
+<td>Collapse and dust</td>
+<td>Upper floors crushing the ones below; rubble by bulking factor; dust surge then a wind-carried puff</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Results</h2>
+<p>The response plans make a measurable difference in the model, and 62 automated tests keep the physics honest. These are model outputs on a synthetic loan book, not observed outcomes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>CN Tower kitchen fire</th>
+<th>No response</th>
+<th>With the plan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peak fire size</td>
+<td>8 MW</td>
+<td>0.7 MW (sprinklers at 2 min)</td>
+</tr>
+<tr>
+<td>Windows fail and glass falls</td>
+<td>at 5 min 40 s</td>
+<td>never</td>
+</tr>
+<tr>
+<td>Last person down</td>
+<td>41 min</td>
+<td>30 min</td>
+</tr>
+<tr>
+<td>People moved out at ground level</td>
+<td>about 233,000 (850 m zone)</td>
+<td>about 6,300 (200 m zone)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Other model outputs:</p>
+<ul>
+<li>Hurricane Hazel, hour 30, default plan: 995 buildings with 30 cm or more of water, about $940M of damage.</li>
+<li>1999 blizzard: a car braking from 50 km/h on packed snow hits a stopped car at 41 km/h (97 kJ).</li>
+<li>Demolition: the 150 m tower comes down in 8.2 s; free fall would take 5.5 s.</li>
+</ul>
+<p>Quality checks:</p>
+<ul>
+<li>62 unit tests pass, covering hydrology, vehicle buoyancy, braking, crowd flow, fire growth, sprinkler activation, glass fall, evacuation and collapse.</li>
+<li>Calibration fixes from testing: people counts cut from 6.6M residents to realistic figures; a flood showing 141 buildings wet before any rain fixed by subtracting normal river and lake water.</li>
+<li>Every change verified in a real browser on the live link before sign-off.</li>
+</ul>
+<h2>Trade-offs, responsible scope and limits</h2>
+<p>The twin is a screening and communication tool, not a regulatory model, and it says so on screen.</p>
+<ul>
+<li><strong>Response, not attack:</strong> for attack-style requests the model covers fire, smoke, evacuation, cordons and hospitals, never how a weapon or impact would damage a real structure. The demolition uses a fictional building.</li>
+<li><strong>Stated assumptions:</strong> elevator car capacity (16), fire-truck arrival (NFPA 1710 target, about 6.5 min), people at the top (1,000 to 1,400), misting effect (35 %) and others are listed in each panel.</li>
+<li><strong>Screening accuracy:</strong> flood depths are not TRCA regulatory mapping; the loan book is synthetic; hospital positions are approximate.</li>
+<li><strong>Hosting:</strong> the live twin runs on a personal Mac behind a tunnel, so it goes offline when the Mac sleeps; moving to an always-on free cloud VM is the fix.</li>
+<li><strong>Visual limits:</strong> smoke and dust are particle approximations of the computed plumes; the dust cloud still reads flat from above.</li>
+</ul>
+<h2>What's next and what I learned</h2>
+<p>Next comes always-on hosting, then validation against real events, so the model's numbers can be checked rather than trusted.</p>
+<ol>
+<li>Move hosting to an always-on free cloud VM so the link never depends on a laptop.</li>
+<li>Check flood depths against TRCA flood mapping and the 2013 storm's reported flooding.</li>
+<li>Add the disaster scenarios to the OpenUSD export (flood water, cordons, smoke) as time-sampled layers for Omniverse.</li>
+<li>Add a mobile layout check and a guided tour for first-time visitors.</li>
+</ol>
+<p>What I learned:</p>
+<ul>
+<li>Physics earns trust only when its assumptions are visible; listing them in the panel made each number defensible.</li>
+<li>A before-and-after comparison is what makes a response plan land with users.</li>
+<li>Testing in a real browser caught issues the unit tests missed, such as a deploy built before the code was pulled and a timeline label that contradicted the slider.</li>
+</ul></main>
+<footer>© 2026 Vikram Seenivasan · Personal project with public data and a synthetic loan book</footer>
+</body></html>
