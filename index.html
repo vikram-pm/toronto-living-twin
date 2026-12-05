@@ -32,7 +32,7 @@ iframe.on{opacity:1}
     if (!/^https:\/\//.test(j.url || '')) return offline();
     try { await fetch(j.url + '/api/health', { mode: 'no-cors', cache: 'no-store' }); } catch { return offline(); }
     f.addEventListener('load', () => { f.classList.add('on'); setTimeout(() => wait.remove(), 700); f.focus(); });
-    f.src = j.url + '/' + location.hash;
+    const area = new URLSearchParams(location.search).get('area'); f.src = j.url + '/' + (area === 'niagara' ? '?area=niagara' : '') + location.hash;
     setTimeout(() => { if (!f.classList.contains('on')) msg.textContent = 'Still loading the 3D city…'; }, 12000);
   } catch { offline(); }
 })();
