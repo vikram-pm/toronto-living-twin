@@ -5,6 +5,7 @@ import { U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
 import { Batch, MODELS } from './models.ts';
 import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
+import { CITY } from '../area.ts';
 
 export class Path {
   s: Float32Array; len: number; n: number;
@@ -36,7 +37,7 @@ export class Fleet {
     const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); wg.translate(0, 0, 0.5); this.wake = new THREE.InstancedMesh(wg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U }, vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU=vec2(position.x*2.,position.z); vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z-=.0002*gl_Position.w; }', fragmentShader: COMMON_FRAG + 'varying vec2 vU; varying vec3 vW; void main(){ float x=abs(vU.x),t=vU.y; float arm=exp(-pow((x-.12-t*.8)/(.05+t*.12),2.))*(1.-t); float core=exp(-pow(x/(.16+t*.2),2.))*exp(-t*3.); float n=.45+.8*noise(vW.xz*.05); float a=(arm*.5+core*.65)*n*smoothstep(0.,.03,t); gl_FragColor=vec4(vec3(.85,.9,.92)*(uSunCol*.28+uSkyCol*.9+uLamps*.02),a*.62); }' }), 128); this.wake.frustumCulled = false; this.wake.renderOrder = 6; this.group.add(this.wake); en.scene.add(this.lines);
   }
   async load() {
-    const d = await (await fetch('/city/shapes.json?v=' + this.en.city.version)).json();
+    const d = await (await fetch(CITY + '/shapes.json?v=' + this.en.city.version)).json();
     for (const [id, r] of Object.entries<any>(d.rail)) this.rail[id] = { ...r, lines: r.lines.map((l: number[]) => new Path(Float32Array.from(l))) };
     for (const [id, ls] of Object.entries<any>(d.bus)) this.bus[id] = ls.map((l: number[]) => { const n = (l.length - 1) / 3, p = new Float32Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = l[1 + i * 3]; p[i * 4 + 1] = l[2 + i * 3]; p[i * 4 + 2] = l[3 + i * 3]; } return new Path(p, l[0]); });
     this.buildLines(); for (const t of this.tracks.values()) this.snap(t, t.x1, t.z1);

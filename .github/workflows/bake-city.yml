@@ -1,13 +1,20 @@
-name: Bake Toronto city
+name: Bake city
 # Builds the 3D city tiles from OpenStreetMap, Overture Maps and terrain tiles, then publishes them as the "city" release.
 on:
   workflow_dispatch:
+    inputs:
+      region:
+        description: Area to bake (toronto or niagara)
+        default: toronto
+        type: choice
+        options: [toronto, niagara]
 permissions:
   contents: write
 jobs:
   bake:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env: { REGION: "${{ inputs.region || 'toronto' }}" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -20,21 +27,26 @@ jobs:
       - name: Fail on tile errors
         run: test ! -s bake-errors.txt || { cat bake-errors.txt; exit 1; }
       - name: Package
-        run: sh tools/pack-city.sh && cat deploy/city.env
+        run: sh tools/pack-city.sh && cat deploy/city*.env
       - name: Export OpenUSD (for Blender, Omniverse, usdview)
         run: |
           PY=.geo/venv/bin/python
-          $PY tools/bake/to_usd.py web/public/city release/usd-downtown 2.5
-          $PY tools/bake/to_usd.py web/public/city release/usd-full
-          (cd release && zip -qr toronto-usd-downtown.zip usd-downtown && zip -qr toronto-usd-full.zip usd-full && ls -lh *.zip)
+          if [ "$REGION" = toronto ]; then
+            $PY tools/bake/to_usd.py web/public/city release/usd-downtown 2.5
+            $PY tools/bake/to_usd.py web/public/city release/usd-full
+            (cd release && zip -qr toronto-usd-downtown.zip usd-downtown && zip -qr toronto-usd-full.zip usd-full && ls -lh *.zip)
+          else
+            $PY tools/bake/to_usd.py web/public/city-$REGION release/usd-$REGION
+            (cd release && zip -qr $REGION-usd.zip usd-$REGION && ls -lh *.zip)
+          fi
       - name: Publish release asset
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          . deploy/city.env
+          if [ "$REGION" = toronto ]; then . deploy/city.env; USD="release/toronto-usd-downtown.zip release/toronto-usd-full.zip"; else . deploy/city-$REGION.env; USD=release/$REGION-usd.zip; fi
           gh release view city >/dev/null 2>&1 || gh release create city --title "Baked city" --notes "3D city tiles for the viewer. Built by the Bake Toronto city workflow."
-          gh release upload city "release/$CITY_FILE" release/toronto-usd-downtown.zip release/toronto-usd-full.zip --clobber
+          gh release upload city "release/$CITY_FILE" $USD --clobber
       - name: Pin the new city
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add deploy/city.env && git commit -m "Pin baked city $(. deploy/city.env; echo $CITY_FILE)" || exit 0
+          git add deploy/ && git commit -m "Pin baked $REGION city" || exit 0
           for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done; exit 1

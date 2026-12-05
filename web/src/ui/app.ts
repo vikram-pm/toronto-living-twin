@@ -13,6 +13,7 @@ import type { Pose } from '../engine/camera.ts';
 import { DisplayOptions } from './options.ts';
 import type { ClimateRisk } from '../risk/risk.ts';
 import type { Scenarios } from '../scenarios/panel.ts';
+import { AREA, areaHref } from '../area.ts';
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
@@ -34,9 +35,10 @@ export class App {
     const side = h('div', { class: 'side', role: 'complementary', 'aria-label': 'Living Toronto' },
       h('div', { class: 'side-top' }, h('button', { class: 'sbox', 'aria-label': 'Search', onclick: () => this.toggle('search') }, svg(I.search), h('span', {}, 'Search Toronto'), h('kbd', {}, '/')),
         btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
-      h('header', { class: 'mast' }, h('h1', {}, 'Living Toronto'), h('p', { class: 'mast-k' }, 'Climate risk & disaster digital twin'), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
+      h('header', { class: 'mast' }, h('h1', {}, 'Living Toronto'), h('p', { class: 'mast-k' }, 'Climate risk & disaster digital twin'),
+        h('nav', { class: 'area-sw', 'aria-label': 'Area' }, ...(['toronto', 'niagara'] as const).map((id) => h('a', { href: areaHref(id), class: AREA.id === id ? 'on' : '', 'aria-current': AREA.id === id ? 'page' : 'false' }, id === 'toronto' ? 'Toronto' : 'Niagara Falls'))), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       h('nav', { class: 'side-tabs', 'aria-label': 'Tools' },
-        tab('risk', 'M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11zM9 14.500h6', 'Climate risk', 'R'), tab('scen', 'M12 3 2 20h20L12 3zM12 9v5M12 16.500v.5', 'Disasters', 'E'), h('i', { class: 'tab-sep', 'aria-hidden': 'true' }),
+        ...(AREA.risk ? [tab('risk', 'M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11zM9 14.500h6', 'Climate risk', 'R'), tab('scen', 'M12 3 2 20h20L12 3zM12 9v5M12 16.500v.5', 'Disasters', 'E'), h('i', { class: 'tab-sep', 'aria-hidden': 'true' })] : []),
         tab('explore', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z', 'Live city', 'Esc', () => { this.close(); this.select(null); }),
         tab('layers', I.layers, 'Layers', 'L'), tab('places', I.places, 'Places', 'P'), tab('time', I.moon, 'Time', 'T')),
       h('div', { class: 'side-body' }, this.panel, this.drawer,
@@ -44,7 +46,7 @@ export class App {
       this.status,
       h('button', { class: 'side-handle', 'aria-label': 'Collapse side panel', title: 'Collapse side panel', onclick: (e: Event) => { const c = document.body.classList.toggle('side-closed'); put('sideClosed', c); (e.currentTarget as HTMLElement).setAttribute('aria-label', c ? 'Expand side panel' : 'Collapse side panel'); } }, svg('M14.500 6.500 9 12l5.500 5.500')));
     if (get('sideClosed', false)) document.body.classList.add('side-closed');
-    setTimeout(() => { if (!this.open && !this.sel) this.toggle(get('primary', 'risk')); }, 0);   // climate risk and disasters are the point: open one
+    setTimeout(() => { if (AREA.risk && !this.open && !this.sel) this.toggle(get('primary', 'risk')); }, 0);   // climate risk and disasters are the point: open one
     this.root.append(side, this.bar, this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
     en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
@@ -53,7 +55,7 @@ export class App {
   private cineHold = 0; private opts: DisplayOptions; risk?: ClimateRisk; scen?: Scenarios;
   showRisk() { if (this.open !== 'risk') this.toggle('risk'); }
   say(s: string) { this.toast.textContent = s; this.toast.classList.add('on'); clearTimeout((this.toast as any).t); (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), 2800); }
-  private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 'r') this.toggle('risk'); else if (k === 'e') this.toggle('scen'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
+  private key(e: KeyboardEvent) { if ((e.target as HTMLElement).closest('input,textarea')) { if (e.key === 'Escape') this.close(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape' && this.opts.back()) return; const k = e.key.toLowerCase(); if (k === '/') { e.preventDefault(); this.toggle('search'); } else if (k === '?') this.toggle('about'); else if (k === 'l') this.toggle('layers'); else if (k === 'p') this.toggle('places'); else if (k === 'r' && AREA.risk) this.toggle('risk'); else if (k === 'e' && AREA.risk) this.toggle('scen'); else if (k === 't') this.toggle('time'); else if (k === 'm') this.setAmbient(!this.ambient); else if (k === 'h') document.body.classList.toggle('bare'); else if (k === 'u') this.underground(!this.fleet.xray); else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8); else if (k === 'escape') { if (this.ambient) this.setAmbient(false); else if (this.open) this.close(); else this.select(null); } }
   underground(on: boolean) { this.fleet.xray = on ? 1 : 0; this.say(on ? 'Underground view' : 'Surface view'); }
   // ------------------------------------------------------------ masthead
   private renderMast() {
