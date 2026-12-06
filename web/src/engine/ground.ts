@@ -50,6 +50,10 @@ uniform vec4 uDark; void main(){ float lampsK=uLamps*(1.-uDark.w*(1.-smoothstep(
     if(m==39) alb=mix(vec3(.52,.36,.31),vec3(.45),.35);
   }
   if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
+  ${'' /* Niagara: the gorge walls are bare dolostone and shale in layers, not lawn */}
+  if(vW.x>19300&&road<.5&&uMode<1.5){ vec3 Nf=normalize(cross(dFdx(vW),dFdy(vW))); Nf*=sign(Nf.y+1e-4); float steep=1.-smoothstep(.5,.8,Nf.y);
+    float layer=fract(vW.y/3.1+noise(vW.xz*.013)*.5), strata=.84+.1*step(.45,layer)+.08*step(.85,layer);
+    vec3 rock=mix(vec3(.58,.54,.47),vec3(.44,.41,.37),noise(vW.xz*.035)+.25*smoothstep(40.,10.,vW.y))*strata; alb=mix(alb,rock,steep*.92); N=normalize(mix(N,Nf,steep*.7)); }
   ${'' /* winter */}
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
