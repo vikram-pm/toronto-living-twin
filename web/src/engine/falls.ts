@@ -81,14 +81,14 @@ export class Falls {
       let nx = -tz / tl, nz = tx / tl; if (!inside(GORGE, pts[i][0] + nx * 12, pts[i][1] + nz * 12)) { nx = -nx; nz = -nz; } // out over the gorge
       if (i) u += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       const flowK = kind === 'horseshoe' ? 0.75 + 0.5 * Math.exp(-(((i / pts.length - 0.62) / 0.18) ** 2)) : 1; // the deepest water pours through the apex
-      for (let r = -2; r <= R; r++) { // two rows of glassy approach upstream of the lip, then the throw
-        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? r * 6 : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
+      for (let r = -3; r <= R; r++) { // two rows of glassy approach upstream of the lip, then the throw
+        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? [0, -10, -22, -38][-r] : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
-        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, r < 0 ? r / 2 : s);
+        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, r === -3 ? -1 : 0);
         if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.22, kind });
       }
-      if (i) for (let r = 0; r < R + 2; r++) { const a0 = (i - 1) * (R + 3) + r, b0 = i * (R + 3) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
+      if (i) for (let r = 0; r < R + 3; r++) { const a0 = (i - 1) * (R + 4) + r, b0 = i * (R + 4) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('fall', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.curtain); m.renderOrder = 34; this.group.add(m);

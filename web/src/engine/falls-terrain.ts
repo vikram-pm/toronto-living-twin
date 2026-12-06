@@ -73,7 +73,7 @@ export function makeWarp(orig: (x: number, z: number) => number): Warp {
     ground(x, z, y) {
       if (!inBox(x, z)) return y;
       if (inside(GORGE, x, z)) { const w = northBlend(x, z); return y + (carve(x, z) - y) * w; }
-      if (y < 70 && inside(UPPER, x, z)) return riverLevel(x, z) - 4;
+      if (y < 70 && inside(UPPER, x, z)) return riverLevel(x, z) - 4 - 6 * (1 - sstep(20, 80, crestDist(x, z)));
       return y;
     },
     water(x, z, y) {
