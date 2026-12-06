@@ -82,7 +82,7 @@ export class Falls {
       if (i) u += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       const flowK = kind === 'horseshoe' ? 0.75 + 0.5 * Math.exp(-(((i / pts.length - 0.62) / 0.18) ** 2)) : 1; // the deepest water pours through the apex
       for (let r = -2; r <= R; r++) { // two rows of glassy approach upstream of the lip, then the throw
-        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? r * 13 : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
+        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? r * 6 : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
         Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, s);
