@@ -7,6 +7,7 @@ import { decodeHeight, type Sections } from './codec.ts';
 import { roadRuns, type RoadTile } from './roads.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { AREAS } from '../area.ts';
+import { makeWarp, type Warp } from './falls-terrain.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
@@ -33,6 +34,7 @@ export class City {
   group = new THREE.Group();
   heightData!: Float32Array; meta!: CityMeta; version = '';
   /** each baked area: its folder, grid, height texture and shore field. The first (Toronto) is the main one. */
+  /** Niagara: the source index whose tiles get the falls rebuilt, and how */ private fallsSrc = -1; private warp: Warp | null = null;
   private srcs: { base: string; meta: CityMeta; version: string; height: Float32Array; tex: THREE.DataTexture; box: [number, number, number, number]; shore: { data: Uint8Array; box: number[]; tex: THREE.DataTexture } | null }[] = [];
   private tileSrc = new Map<string, number>(); private active = -1;
   private have: Record<string, Set<string>> = {};
@@ -55,7 +57,15 @@ export class City {
   private async loadSrc(base: string) {
     const meta: CityMeta = await (await fetch(base + '/meta.json', { cache: 'no-cache' })).json(), version = meta.v ?? meta.built, m = meta;
     const h = decodeHeight(await (await fetch(base + '/height.bin?v=' + version)).arrayBuffer(), m.gw, m.gh), height = new Float32Array(h.length), tex16 = new Uint16Array(m.gw * m.gh);
-    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) { const v = h[r * m.gw + c] / 16; height[r * m.gw + c] = v; tex16[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(v); }
+    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) height[r * m.gw + c] = h[r * m.gw + c] / 16;
+    let warp: Warp | null = null;
+    if (/niagara/.test(base)) { // the falls: the bake levels the river through them, so rebuild the step from the mapped crests and rims
+      const o = height.slice(), at = (x: number, z: number) => { const c = Math.min(m.gw - 1, Math.max(0, Math.round((x - m.gx0) / m.cell))), r = Math.min(m.gh - 1, Math.max(0, Math.round((-z - m.gn0) / m.cell))); return o[r * m.gw + c]; };
+      warp = makeWarp(at);
+      for (let r = 0; r < m.gh; r++) { const z = -(m.gn0 + r * m.cell); for (let c = 0; c < m.gw; c++) { const x = m.gx0 + c * m.cell, k = r * m.gw + c, y = o[k]; height[k] = Math.max(warp.ground(x, z, y), warp.water(x, z, y)); } }
+      (warp as any).orig = at;
+    }
+    for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) tex16[(m.gh - 1 - r) * m.gw + c] = THREE.DataUtils.toHalfFloat(height[r * m.gw + c]);
     const tex = new THREE.DataTexture(tex16, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const z0 = -(m.gn0 + (m.gh - 1) * m.cell), box: [number, number, number, number] = [m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell];
     let shoreF = null; try {
@@ -64,6 +74,7 @@ export class City {
       shoreF = { data: new Uint8Array(b, 24), box: [x, z, w, hh, nw, nh], tex: st };
     } catch { /* sea still renders, without depth tint */ }
     const i = this.srcs.push({ base, meta, version, height, tex, box, shore: shoreF }) - 1;
+    if (warp) { this.fallsSrc = i; this.warp = warp; }
     for (const [k, v] of Object.entries(meta.tiles)) { const set = (this.have[k] ??= new Set()); for (const [x, y] of v) { set.add(`${x}_${y}`); this.tileSrc.set(`${k}${x}_${y}`, i); } }
   }
   /** Which area's grid holds this point (the main one when none does). */
@@ -96,9 +107,18 @@ export class City {
     for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { this.ray.setFromCamera(v.set((i + 0.5) / 3 - 1, (j + 0.5) / 2 - 1), cam); const r = this.ray.ray; if (r.direction.y > -0.02) continue; p.copy(r.origin).addScaledVector(r.direction, -r.origin.y / r.direction.y); const u = Math.floor(((p.x - x0) / w) * nw), q = Math.floor(((p.z - z0) / h) * nh); if (u < 0 || q < 0 || u >= nw || q >= nh || d[q * nw + u] > 0) return true; }
     return false;
   }
+  /** Rebuild the falls in a Niagara tile's own vertices: ground and roads follow the carved gorge, water takes its two levels, trees move with the ground. */
+  private warpTile(t: Tile, s: Sections) {
+    const w = this.warp!, S = t.kind === 'f' || t.kind === 'l' ? 4000 : 1000; if (!w.any(t.cx - S / 2, t.cz - S / 2, t.cx + S / 2, t.cz + S / 2)) return;
+    const orig = (w as any).orig as (x: number, z: number) => number;
+    const each = (p: Int16Array | undefined, f: (x: number, z: number, y: number) => number) => { if (!p) return; for (let i = 0; i < p.length; i += 4) { const x = t.cx + p[i] / 16, z = t.cz + p[i + 2] / 16, y = p[i + 1] / 16, ny = f(x, z, y); if (ny !== y) p[i + 1] = Math.max(-32767, Math.min(32767, Math.round(ny * 16))); } };
+    if (t.kind === 'g' || t.kind === 'f') { each(s.bp, w.ground); each(s.op, (x, z, y) => y + w.ground(x, z, orig(x, z)) - orig(x, z)); each(s.wp, w.water); }
+    else if (t.kind === 't') each(s.t, (x, z, y) => { const o = orig(x, z); return y + w.ground(x, z, o) - o; });
+  }
   /** Scene objects for a loaded tile, hidden until chosen. */
   private build(t: Tile, d: Decoded) {
     const { head, s } = d; t.bytes = d.bytes;
+    if (this.warp && this.tileSrc.get(t.key) === this.fallsSrc) this.warpTile(t, s);
     const add = (o: THREE.Mesh, order: number, cast = false) => {
       o.position.set(t.cx, 0, t.cz); o.scale.setScalar(SC); o.renderOrder = order; o.matrixAutoUpdate = false; o.updateMatrix(); o.visible = false; if (cast) { o.userData.cast = true; o.userData.depth = depthMaterial; }
       this.group.add(o); t.objs.push(o); o.updateMatrixWorld(true);

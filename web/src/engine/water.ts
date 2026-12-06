@@ -3,7 +3,7 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec2 vL;
-uniform float uMode,uMaskLo,uInland; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
+uniform float uMode,uMaskLo,uInland; uniform sampler2D uShore,uReflTex,uFlow; uniform vec4 uShoreBox,uFlowBox; uniform vec2 uRes;
 
 // Surface slope from three drifting octaves of the shared noise.
 vec2 slope(vec2 p,float t){
@@ -23,6 +23,8 @@ void main(){
   // body: green-grey in the shallows, deepening to a cold Atlantic blue
   vec3 wc=mix(vec3(.100,.200,.205),vec3(.040,.118,.150),smoothstep(0.,.13,sd)); wc=mix(wc,vec3(.020,.066,.104),smoothstep(.2,1.,sd));
   wc*=.94+.12*noise(vW.xz*.0006+uCloudOff*.3);
+  // the Niagara River: emerald green from the rock flour it carries
+  float nia=uInland>.5?smoothstep(19200.,19600.,vW.x):0.; wc=mix(wc,vec3(.034,.17,.135)*(.92+.16*noise(vW.xz*.004)),nia);
   float sh=shadowAt(vW,vec3(0.,1.,0.)); sh=mix(1.,sh,clamp(dot(uSunCol,vec3(.333))*.75-.1,0.,1.))*cloudShadow(vW); /* tower shadows leave the water as the sun does */
   vec3 c=wc*(uSunCol*(.22+.5*max(uSunDir.y,0.))*(.35+.65*sh)+uSkyCol*1.05);
 
@@ -42,10 +44,22 @@ void main(){
   }
   c=mix(c,env,k)+tail*1.9;
 
+  // white water at the falls: rapids above the crests, the boiling plunge pool and its streaks below, carried along the flow map
+  float foam=0.; vec2 fu=(vW.xz-uFlowBox.xy)/uFlowBox.zw;
+  if(uFlowBox.z>1.&&fu.x>0.&&fu.y>0.&&fu.x<1.&&fu.y<1.){
+    vec4 F=texture(uFlow,fu); vec2 dir=F.gb*2.-1.; float amt=F.r, up=step(.75,F.a);
+    float ph=uTime*(up>.5?.55:.3), p0=fract(ph), p1=fract(ph+.5), run=up>.5?26.:16.;
+    vec2 q0=vW.xz-dir*p0*run, q1=vW.xz-dir*p1*run;
+    float n0=noise(q0*.021)*.55+noise(q0*.083)*.3+noise(q0*.29)*.15, n1=noise(q1*.021+.37)*.55+noise(q1*.083+.37)*.3+noise(q1*.29+.37)*.15;
+    float n=n0*(1.-abs(2.*p0-1.))+n1*(1.-abs(2.*p1-1.)); n=n/max(.5,(1.-abs(2.*p0-1.))+(1.-abs(2.*p1-1.)));
+    foam=clamp(smoothstep(.62-.4*amt,.78-.25*amt,n)*amt*1.3+amt*amt*.55,0.,.97);
+    vec3 fc=vec3(.86,.91,.9)*(uSunCol*(.2+.45*max(uSunDir.y,0.))*(.45+.55*sh)+uSkyCol*1.15);
+    c=mix(c,fc,foam);
+  }
   // sun: a broad glint and a field of sparkle; moon: a soft path
   vec3 Hv=normalize(V+uSunDir); float nh=max(dot(N,Hv),0.), day=smoothstep(-.02,.1,uSunDir.y)*(1.-uCloud*.8)*sh;
   float spark=smoothstep(.56,.9,noise(vW.xz*.23+uWind*uTime*.045))*fade;
-  c+=uSunCol*(pow(nh,mix(90.,420.,fade))*.5+pow(nh,700.)*spark*5.)*day;
+  c+=uSunCol*(pow(nh,mix(90.,420.,fade))*.5+pow(nh,700.)*spark*5.)*day*(1.-foam);
   c+=vec3(.5,.6,.85)*uMoon*pow(max(dot(N,normalize(V+uMoonDir)),0.),160.)*.4;
 
   if(uInland<.5){
@@ -57,9 +71,11 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 const VERT = COMMON_VERT + 'attribute vec4 pos4; varying vec3 vW; varying vec2 vL; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*viewMatrix*w; }';
+/** the falls' flow map (foam amount, flow direction, zone) over its box [x, z, w, h]; zero width when away from Niagara */
+export const flow = { uFlow: { value: (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t as THREE.Texture; })() }, uFlowBox: { value: new THREE.Vector4(0, 0, 0, 0) } };
 export const shore = { uShore: { value: null as THREE.Texture | null }, uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
+  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, ...flow, uInland: { value: kind === 'sea' ? 0 : 1 }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
   if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
   return m;
 }

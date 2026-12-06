@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import type { Engine } from './engine.ts';
+import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { flow } from './water.ts';
+import { CRESTS, GORGE, UPPER, LEVEL, inside } from './falls-terrain.ts';
+import { toX, toZ } from '../../../shared/geo.ts';
+
+/** Niagara Falls as water, not as a map: the curtains thrown off each crest on a ballistic path, green over the lip and
+ *  white below; foam on the rapids and the plunge pool from a flow map; the mist plume rising off the pool and drifting
+ *  with the live wind; the two tour boats; and the coloured illumination at night.
+ *
+ *  Physics: a sheet leaving the crest at speed v0 falls as x = v0·t, y = −g·t²/2, so it lands after t = √(2h/g) (3.5 s
+ *  for the 57–60 m Horseshoe drop), v0·t out from the crest. Crest speeds are the mean flow over the lip: about 2,800 m³/s
+ *  over the 670 m Horseshoe crest at roughly 0.6 m depth gives ≈ 7 m/s; the American and Bridal Veil carry about a tenth
+ *  of the river and leave at ≈ 3 m/s. The streaks in the curtain move at the falling water's own speed, g·t. */
+const G = 9.81;
+const V0 = { horseshoe: 7, american: 3.2, bridal: 2.6 } as const;
+const BOTTOM = { horseshoe: LEVEL.gorge - 1, american: LEVEL.talus - 2, bridal: LEVEL.talus - 2 } as const;
+const CENTER = new THREE.Vector2(24900, 63000);
+
+const CURTAIN_VERT = COMMON_VERT + /* glsl */ `
+attribute vec3 nrm; attribute vec3 fall; varying vec3 vW; varying vec3 vN; varying vec3 vF;
+void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=nrm; vF=fall; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const CURTAIN_FRAG = COMMON_FRAG + /* glsl */ `
+varying vec3 vW; varying vec3 vN; varying vec3 vF; uniform vec3 uIllum;
+void main(){
+  float u=vF.x, drop=vF.y, s=vF.z, tt=sqrt(2.*max(drop,0.)/9.81);
+  // pattern advected at the water's own falling speed: sampled at time-of-flight minus clock
+  float ph=tt-uTime*.85;
+  float n=noise(vec2(u*.031,ph*.21))*.5+noise(vec2(u*.093+.3,ph*.63))*.32+noise(vec2(u*.27+.7,ph*1.7))*.18;
+  float white=clamp(smoothstep(.02,.3,s)*(.5+.75*n)+smoothstep(.45,.95,s)*.45,0.,1.);
+  vec3 N=normalize(gl_FrontFacing?vN:-vN), V=normalize(cameraPosition-vW);
+  float sh=shadowAt(vW,N)*cloudShadow(vW), wrap=max(dot(N,uSunDir),0.)*.6+.4, back=pow(max(dot(-V,uSunDir),0.),4.)*.6;
+  vec3 light=uSunCol*(.18+.5*max(uSunDir.y,0.))*(wrap+back)*(.5+.5*sh)+uSkyCol*1.1;
+  vec3 green=vec3(.07,.34,.27)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
+  float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); green=mix(green,sky(reflect(-V,N)),fr*(1.-white));
+  vec3 c=mix(green,foam,white)+uIllum*(.35+.65*white)*uNight;
+  float a=mix(.8,.95,white)*mix(1.,smoothstep(.12,.42,n),s*.55)*(1.-smoothstep(.8,1.,s)*.75);
+  gl_FragColor=vec4(fog(c,vW,cameraPosition),a);
+}`;
+
+const SOFT_VERT = `attribute float size; attribute float alpha; attribute vec3 color; uniform float uScale; varying float vA; varying vec3 vC;
+  void main(){ vA=alpha; vC=color; vec4 mv=modelViewMatrix*vec4(position,1.); gl_PointSize=min(260., size*uScale/max(1.,-mv.z)); gl_Position=projectionMatrix*mv; }`;
+const SOFT_FRAG = `precision highp float; varying float vA; varying vec3 vC;
+  void main(){ vec2 p=gl_PointCoord-.5; float r=length(p); if(r>.5) discard; gl_FragColor=vec4(vC, vA*smoothstep(.5,.05,r)); }`;
+
+interface Drop { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; a: number }
+interface Boat { obj: THREE.Group; path: THREE.Vector2[]; len: number[]; total: number; phase: number }
+
+const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export class Falls {
+  group = new THREE.Group();
+  private curtain: THREE.ShaderMaterial; private illum = new THREE.Vector3();
+  /** where each curtain lands, and how much water: the mist sources */
+  private sources: { x: number; z: number; y: number; nx: number; nz: number; w: number; kind: string }[] = [];
+  private mist: { pts: THREE.Points; pos: Float32Array; size: Float32Array; alpha: Float32Array; col: Float32Array };
+  private drops: Drop[] = []; private acc = 0; private seed = 7; private boats: Boat[] = []; private flowTex: THREE.DataTexture | null = null; private on = false; private boatMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+  constructor(private en: Engine) {
+    this.group.visible = false; en.scene.add(this.group);
+    this.curtain = new THREE.ShaderMaterial({ uniforms: { ...U, uIllum: { value: this.illum } }, vertexShader: CURTAIN_VERT, fragmentShader: CURTAIN_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    for (const c of CRESTS) this.buildCurtain(c.pts, c.kind);
+    const cap = 2600, pos = new Float32Array(cap * 3), size = new Float32Array(cap), alpha = new Float32Array(cap), col = new Float32Array(cap * 3), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: SOFT_VERT, fragmentShader: SOFT_FRAG, uniforms: { uScale: { value: 800 } }, transparent: true, depthWrite: false })); pts.frustumCulled = false; pts.renderOrder = 36;
+    this.group.add(pts); this.mist = { pts, pos, size, alpha, col };
+    this.buildBoats();
+    en.onFrame.push((dt) => this.frame(dt));
+  }
+  private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+
+  /** A curtain: for each point along the crest, the ballistic path of the water leaving it. */
+  private buildCurtain(raw: [number, number][], kind: 'horseshoe' | 'american' | 'bridal') {
+    const pts: [number, number][] = [];
+    for (let i = 0; i + 1 < raw.length; i++) { const [ax, az] = raw[i], [bx, bz] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = 0; k < n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
+    pts.push(raw[raw.length - 1]);
+    const v0 = V0[kind], drop = LEVEL.crest - BOTTOM[kind], T = Math.sqrt((2 * drop) / G), R = 22, P: number[] = [], Nn: number[] = [], F: number[] = [], I: number[] = []; let u = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1;
+      let nx = -tz / tl, nz = tx / tl; if (!inside(GORGE, pts[i][0] + nx * 12, pts[i][1] + nz * 12)) { nx = -nx; nz = -nz; } // out over the gorge
+      if (i) u += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const flowK = kind === 'horseshoe' ? 0.75 + 0.5 * Math.exp(-(((i / pts.length - 0.62) / 0.18) ** 2)) : 1; // the deepest water pours through the apex
+      for (let r = 0; r <= R; r++) {
+        const s = r / R, t = T * Math.pow(s, 1.15), out = v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
+        P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
+        const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
+        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, s);
+        if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.22, kind });
+      }
+      if (i) for (let r = 0; r < R; r++) { const a0 = (i - 1) * (R + 1) + r, b0 = i * (R + 1) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('fall', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.curtain); m.renderOrder = 34; this.group.add(m);
+  }
+
+  /** Foam amount, flow direction and zone over the falls, for the water shader. */
+  private buildFlow() {
+    const x0 = 24250, z0 = 61950, W = 1400, H = 2200, step = 7, nw = W / step, nh = H / step, d = new Uint8Array(nw * nh * 4);
+    const near = (x: number, z: number) => { let best = { d: 1e9, px: 0, pz: 0, kind: '' }; for (const c of CRESTS) for (let i = 0; i + 1 < c.pts.length; i++) { const [ax, az] = c.pts[i], [bx, bz] = c.pts[i + 1], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)), px = ax + dx * t, pz = az + dz * t, dd = Math.hypot(x - px, z - pz); if (dd < best.d) best = { d: dd, px, pz, kind: c.kind }; } return best; };
+    for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
+      const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = near(x, z); let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
+      if (inside(GORGE, x, z)) {
+        zone = 128; dx = -dx; dz = -dz;
+        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(25, 330, c.d), 0.32 * (1 - sstep(330, 1300, c.d))) : Math.max(1 - sstep(10, 150, c.d), 0.2 * (1 - sstep(150, 500, c.d)));
+        const k = sstep(120, 700, c.d), l = Math.hypot(dx, dz) || 1; dx = (dx / l) * (1 - k); dz = (dz / l) * (1 - k) - k; // turning north down the gorge
+      } else if (inside(UPPER, x, z)) {
+        zone = 255;
+        amt = c.kind === 'horseshoe' ? 0.8 * (1 - sstep(260, 1100, c.d)) * sstep(18, 90, c.d) : 0.95 * (1 - sstep(80, 650, c.d)) * sstep(6, 30, c.d);
+      }
+      const l = Math.hypot(dx, dz) || 1; d[o] = Math.round(Math.min(1, amt) * 255); d[o + 1] = Math.round((dx / l * 0.5 + 0.5) * 255); d[o + 2] = Math.round((dz / l * 0.5 + 0.5) * 255); d[o + 3] = zone;
+    }
+    const t = new THREE.DataTexture(d, nw, nh, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+    this.flowTex = t; flow.uFlow.value = t;
+    flow.uFlowBox.value.set(x0, z0, W, H);
+  }
+
+  private buildBoats() {
+    const shaded = (w: number, h: number, l: number, col: number) => {
+      const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), n = g.getAttribute('normal'), c = new Float32Array(n.count * 3), base = new THREE.Color(col);
+      for (let i = 0; i < n.count; i++) { const k = n.getY(i) > 0.5 ? 1 : n.getY(i) < -0.5 ? 0.35 : 0.62 + 0.18 * n.getX(i); c.set([base.r * k, base.g * k, base.b * k], i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+    };
+    const mat = this.boatMat;
+    const ll = (a: [number, number][]) => a.map(([la, lo]) => new THREE.Vector2(toX(lo), toZ(la)));
+    // Hornblower (red, Canadian dock) and Maid of the Mist (blue, US dock): out to the Horseshoe pool, a slow turn in the spray, back
+    const routes: { col: number; path: [number, number][]; phase: number }[] = [
+      { col: 0xc8342b, path: [[43.0873, -79.0731], [43.0848, -79.0741], [43.0822, -79.0752], [43.0803, -79.0762], [43.0796, -79.0758], [43.0801, -79.0749], [43.0822, -79.0745], [43.0848, -79.0735], [43.0873, -79.0731]], phase: 0 },
+      { col: 0x2f6fd0, path: [[43.0866, -79.0702], [43.0846, -79.0722], [43.0822, -79.0742], [43.0806, -79.0752], [43.0799, -79.0746], [43.0806, -79.0740], [43.0826, -79.0730], [43.0848, -79.0712], [43.0866, -79.0702]], phase: 0.45 },
+    ];
+    for (const r of routes) {
+      const o = new THREE.Group();
+      o.add(new THREE.Mesh(shaded(8, 2.4, 26, 0xf2f2ee), mat)); const deck = new THREE.Mesh(shaded(7.4, 2.4, 20, 0xe8e8e4), mat); deck.position.y = 2.4; o.add(deck);
+      const crowd = new THREE.Mesh(shaded(7, 1.2, 18, r.col), mat); crowd.position.y = 4.2; o.add(crowd); // passengers in the boat's ponchos
+      const path = ll(r.path), len = [0]; for (let i = 1; i < path.length; i++) len.push(len[i - 1] + path[i].distanceTo(path[i - 1]));
+      this.group.add(o); this.boats.push({ obj: o, path, len, total: len[len.length - 1], phase: r.phase });
+    }
+  }
+
+  private frame(dt: number) {
+    const f = this.en.rig.focus, near = Math.hypot(f.x - CENTER.x, f.z - CENTER.y) < 14000 && this.en.rig.pose.dist < 30000;
+    if (near !== this.on) { this.on = near; this.group.visible = near; if (near && !this.flowTex) this.buildFlow(); flow.uFlowBox.value.z = near ? 1400 : 0; }
+    if (!near) return;
+    const t = this.en.time, sun = U.uSunCol.value, sky = U.uSkyCol.value; this.boatMat.color.setScalar(Math.min(1, (sun.x + sun.y + sun.z) / 3 * 0.3 + (sky.x + sky.y + sky.z) / 3 * 0.9 + 0.08));
+    // night: the falls are lit in slowly changing colours
+    const hue = (t / 40) % 1; this.illum.set(0.5 + 0.5 * Math.cos(6.283 * hue), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.67))).multiplyScalar(0.7);
+    this.mistStep(Math.min(dt, 0.1));
+    for (const b of this.boats) {
+      const cyc = 420, k = ((t / cyc + b.phase) % 1), trip = k < 0.12 ? 0 : k > 0.88 ? 1 : (k - 0.12) / 0.76; // at the dock, then the round trip
+      const s = trip * b.total; let i = 1; while (i < b.len.length - 1 && b.len[i] < s) i++;
+      const a = b.path[i - 1], c = b.path[i], u = (s - b.len[i - 1]) / Math.max(1e-3, b.len[i] - b.len[i - 1]);
+      b.obj.position.set(a.x + (c.x - a.x) * u, LEVEL.gorge + 0.6 + Math.sin(t * 1.3 + b.phase * 9) * 0.25, a.y + (c.y - a.y) * u);
+      b.obj.rotation.set(Math.sin(t * 0.9 + b.phase) * 0.03, -Math.atan2(c.y - a.y, c.x - a.x), Math.sin(t * 1.1) * 0.02);
+    }
+  }
+
+  /** The plume: spray thrown up where each curtain lands, buoyed by the air the falling water drags down and pushes out,
+   *  rising and spreading as it slows, carried off downwind. */
+  private mistStep(dt: number) {
+    const wx = U.uWind.value.x, wz = U.uWind.value.y, ws = 1 + U.uWave.value * 11, M = this.mist;
+    this.acc += dt * 70;
+    while (this.acc > 1 && this.drops.length < 2500) {
+      this.acc--; const tot = this.sources.reduce((s, q) => s + q.w, 0); let r = this.rnd() * tot, q = this.sources[0]; for (const s of this.sources) { r -= s.w; if (r <= 0) { q = s; break; } }
+      const big = q.kind === 'horseshoe';
+      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? 5 : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 14 : 7, s1: big ? 70 + this.rnd() * 50 : 30, a: big ? 0.2 : 0.14 });
+    }
+    const sun = U.uSunCol.value, sky = U.uSkyCol.value, lum = Math.min(1.25, (sun.x + sun.y + sun.z) / 3 * 0.32 + (sky.x + sky.y + sky.z) / 3 * 0.95);
+    let n = 0;
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const p = this.drops[i]; p.age += dt; if (p.age > p.life) { this.drops[i] = this.drops[this.drops.length - 1]; this.drops.pop(); continue; }
+      const drag = Math.exp(-dt / 6); p.vx = p.vx * drag + wx * ws * (1 - drag); p.vz = p.vz * drag + wz * ws * (1 - drag); p.vy = p.vy * Math.exp(-dt / 14) + 0.25 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const k = p.age / p.life, a = p.a * Math.min(1, p.age / 1.5) * (1 - k) * (1 - k);
+      if (n < 2600) { M.pos.set([p.x, p.y, p.z], n * 3); M.size[n] = p.s0 + (p.s1 - p.s0) * Math.sqrt(k); M.alpha[n] = a; M.col.set([0.9 * lum, 0.93 * lum, 0.95 * lum], n * 3); n++; }
+    }
+    const g = M.pts.geometry; g.setDrawRange(0, n); for (const key of ['position', 'size', 'alpha', 'color']) (g.getAttribute(key) as THREE.BufferAttribute).needsUpdate = true;
+    (M.pts.material as THREE.ShaderMaterial).uniforms.uScale.value = this.en.r.domElement.height / (2 * Math.tan((this.en.rig.cam.fov * Math.PI) / 360));
+  }
+}
