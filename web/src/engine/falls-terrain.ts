@@ -75,8 +75,8 @@ export function riverAt(x: number, z: number) {
 }
 /** decks of the modelled bridges: the baked road and structure ribbons over them are lifted onto the deck (filled by landmarks.ts) */
 export const DECKS: { ax: number; az: number; bx: number; bz: number; w: number; y: number }[] = [];
-export function deckAt(x: number, z: number) {
-  for (const d of DECKS) { const dx = d.bx - d.ax, dz = d.bz - d.az, l = Math.hypot(dx, dz), t = ((x - d.ax) * dx + (z - d.az) * dz) / (l * l), s = Math.abs(((x - d.ax) * dz - (z - d.az) * dx) / l); if (t > -0.02 && t < 1.02 && s < d.w / 2 + 3) return d.y; }
+export function deckAt(x: number, z: number, margin = 3) {
+  for (const d of DECKS) { const dx = d.bx - d.ax, dz = d.bz - d.az, l = Math.hypot(dx, dz), t = ((x - d.ax) * dx + (z - d.az) * dz) / (l * l), s = Math.abs(((x - d.ax) * dz - (z - d.az) * dx) / l); if (t > -0.02 && t < 1.02 && s < d.w / 2 + margin) return d.y; }
   return null;
 }
 export interface Warp { ground(x: number, z: number, y: number): number; water(x: number, z: number, y: number): number; any(x0: number, z0: number, x1: number, z1: number): boolean }
