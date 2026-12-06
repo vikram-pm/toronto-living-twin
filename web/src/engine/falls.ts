@@ -24,7 +24,7 @@ void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=nrm; vF=fall; gl
 const CURTAIN_FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying vec3 vN; varying vec3 vF; uniform vec3 uIllum;
 void main(){
-  float u=vF.x, drop=vF.y, s=vF.z, tt=sqrt(2.*max(drop,0.)/9.81);
+  float u=vF.x, drop=vF.y, s=max(vF.z,0.), ap=clamp(1.+vF.z,0.,1.), tt=sqrt(2.*max(drop,0.)/9.81);
   // pattern advected at the water's own falling speed: sampled at time-of-flight minus clock
   float ph=tt-uTime*.85;
   float n=noise(vec2(u*.031,ph*.21))*.5+noise(vec2(u*.093+.3,ph*.63))*.32+noise(vec2(u*.27+.7,ph*1.7))*.18;
@@ -32,10 +32,10 @@ void main(){
   vec3 N=normalize(gl_FrontFacing?vN:-vN), V=normalize(cameraPosition-vW);
   float sh=shadowAt(vW,N)*cloudShadow(vW), wrap=max(dot(N,uSunDir),0.)*.6+.4, back=pow(max(dot(-V,uSunDir),0.),4.)*.6;
   vec3 light=uSunCol*(.18+.5*max(uSunDir.y,0.))*(wrap+back)*(.5+.5*sh)+uSkyCol*1.1;
-  vec3 green=vec3(.07,.34,.27)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
+  vec3 green=vec3(.085,.4,.31)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
   float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); green=mix(green,sky(reflect(-V,N)),fr*(1.-white));
   vec3 c=mix(green,foam,white)+uIllum*(.35+.65*white)*uNight;
-  float a=mix(.8,.95,white)*mix(1.,smoothstep(.12,.42,n),s*.55)*(1.-smoothstep(.8,1.,s)*.75);
+  float a=mix(.8,.95,white)*mix(1.,smoothstep(.12,.42,n),s*.55)*(1.-smoothstep(.8,1.,s)*.75)*ap;
   gl_FragColor=vec4(fog(c,vW,cameraPosition),a);
 }`;
 
@@ -85,7 +85,7 @@ export class Falls {
         const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? r * 6 : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
-        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, s);
+        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, r < 0 ? r / 2 : s);
         if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.22, kind });
       }
       if (i) for (let r = 0; r < R + 2; r++) { const a0 = (i - 1) * (R + 3) + r, b0 = i * (R + 3) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
@@ -102,7 +102,7 @@ export class Falls {
       const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = near(x, z); let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
       if (inside(GORGE, x, z)) {
         zone = 128; dx = -dx; dz = -dz;
-        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(20, 240, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
+        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(70, 400, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
         const k = sstep(120, 700, c.d), l = Math.hypot(dx, dz) || 1; dx = (dx / l) * (1 - k); dz = (dz / l) * (1 - k) - k; // turning north down the gorge
       } else if (inside(UPPER, x, z)) {
         zone = 255;
@@ -158,11 +158,11 @@ export class Falls {
    *  rising and spreading as it slows, carried off downwind. */
   private mistStep(dt: number) {
     const wx = U.uWind.value.x, wz = U.uWind.value.y, ws = 1 + U.uWave.value * 11, M = this.mist;
-    this.acc += dt * 48;
+    this.acc += dt * 60;
     while (this.acc > 1 && this.drops.length < 2500) {
       this.acc--; const tot = this.sources.reduce((s, q) => s + q.w, 0); let r = this.rnd() * tot, q = this.sources[0]; for (const s of this.sources) { r -= s.w; if (r <= 0) { q = s; break; } }
       const big = q.kind === 'horseshoe';
-      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? 5 : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 6, s1: big ? 45 + this.rnd() * 40 : 24, a: big ? 0.075 : 0.06 });
+      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? (this.rnd() < 0.45 ? 0.6 : 5) : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 6, s1: big ? 45 + this.rnd() * 40 : 24, a: big ? 0.11 : 0.08 });
     }
     const sun = U.uSunCol.value, sky = U.uSkyCol.value, lum = Math.min(1.25, (sun.x + sun.y + sun.z) / 3 * 0.32 + (sky.x + sky.y + sky.z) / 3 * 0.95);
     let n = 0;
