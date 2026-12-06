@@ -9,7 +9,7 @@
 import { crestH, crestA, crestB, caRim, usRim, goat } from './falls-data.ts';
 
 type P = [number, number];
-export const LEVEL = { crest: 82, pool: 89, gorge: 22, talus: 36 } as const;
+export const LEVEL = { crest: 82, crestA: 85.5, pool: 89, gorge: 22, talus: 29 } as const;
 /** where the falls change anything, for a quick reject */
 export const FALLS_BOX = { x0: 21800, x1: 27600, z0: 61900, z1: 67700 } as const;
 /** the shallow ramp where the rebuilt gorge meets the baked lower river, 43.089 N */
@@ -60,8 +60,8 @@ export function makeWarp(orig: (x: number, z: number) => number): Warp {
     const e = nearestEdge(x, z), L = LEVEL.gorge;
     if (e.k === 1) return LEVEL.crest - (LEVEL.crest - (L - 12)) * sstep(0, 20, e.d); // the Horseshoe plunges straight into its pool
     if (e.k === 2) { // the American and Bridal Veil falls land on a talus of fallen rock
-      if (e.d < 6) return LEVEL.crest - (LEVEL.crest - LEVEL.talus) * (e.d / 6);
-      return L - 5 + (LEVEL.talus - (L - 5)) * (1 - sstep(10, 55, e.d)) + (hash(Math.floor(x / 7), Math.floor(z / 7)) - 0.5) * 6 * (1 - sstep(20, 55, e.d));
+      if (e.d < 6) return LEVEL.crestA - (LEVEL.crestA - LEVEL.talus) * (e.d / 6);
+      return L - 5 + (LEVEL.talus - (L - 5)) * (1 - sstep(8, 40, e.d)) + (hash(Math.floor(x / 9), Math.floor(z / 9)) - 0.5) * 4 * (1 - sstep(10, 40, e.d));
     }
     // rim: the land behind the cliff, a near-vertical face, then the talus slope into the river
     const nx = e.px - x, nz = e.pz - z, n = Math.hypot(nx, nz) || 1, rim = Math.max(L + 30, orig(e.px + (nx / n) * 35, e.pz + (nz / n) * 35));

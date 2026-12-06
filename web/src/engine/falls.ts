@@ -15,7 +15,8 @@ import { toX, toZ } from '../../../shared/geo.ts';
  *  of the river and leave at ≈ 3 m/s. The streaks in the curtain move at the falling water's own speed, g·t. */
 const G = 9.81;
 const V0 = { horseshoe: 7, american: 3.2, bridal: 2.6 } as const;
-const BOTTOM = { horseshoe: LEVEL.gorge - 1, american: LEVEL.talus - 2, bridal: LEVEL.talus - 2 } as const;
+const BOTTOM = { horseshoe: LEVEL.gorge - 1, american: LEVEL.gorge + 2, bridal: LEVEL.gorge + 2 } as const;
+const TOP = { horseshoe: LEVEL.crest, american: LEVEL.crestA, bridal: LEVEL.crestA } as const;
 const CENTER = new THREE.Vector2(24900, 63000);
 
 const CURTAIN_VERT = COMMON_VERT + /* glsl */ `
@@ -75,18 +76,18 @@ export class Falls {
     const pts: [number, number][] = [];
     for (let i = 0; i + 1 < raw.length; i++) { const [ax, az] = raw[i], [bx, bz] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = 0; k < n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
     pts.push(raw[raw.length - 1]);
-    const v0 = V0[kind], drop = LEVEL.crest - BOTTOM[kind], T = Math.sqrt((2 * drop) / G), R = 22, P: number[] = [], Nn: number[] = [], F: number[] = [], I: number[] = []; let u = 0;
+    const v0 = V0[kind], top = TOP[kind], drop = top - BOTTOM[kind], T = Math.sqrt((2 * drop) / G), R = 22, P: number[] = [], Nn: number[] = [], F: number[] = [], I: number[] = []; let u = 0;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1;
       let nx = -tz / tl, nz = tx / tl; if (!inside(GORGE, pts[i][0] + nx * 12, pts[i][1] + nz * 12)) { nx = -nx; nz = -nz; } // out over the gorge
       if (i) u += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       const flowK = kind === 'horseshoe' ? 0.75 + 0.5 * Math.exp(-(((i / pts.length - 0.62) / 0.18) ** 2)) : 1; // the deepest water pours through the apex
       for (let r = -3; r <= R; r++) { // two rows of glassy approach upstream of the lip, then the throw
-        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? [0, -10, -22, -38][-r] : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
+        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? [0, -10, -22, -38][-r] : v0 * flowK * t + s * s * 4, y = top + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
-        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, r === -3 ? -1 : r < 0 ? 0 : s);
-        if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.22, kind });
+        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, top - y, r === -3 ? -1 : r < 0 ? 0 : s);
+        if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.4, kind });
       }
       if (i) for (let r = 0; r < R + 3; r++) { const a0 = (i - 1) * (R + 4) + r, b0 = i * (R + 4) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
     }
@@ -162,7 +163,7 @@ export class Falls {
     while (this.acc > 1 && this.drops.length < 2500) {
       this.acc--; const tot = this.sources.reduce((s, q) => s + q.w, 0); let r = this.rnd() * tot, q = this.sources[0]; for (const s of this.sources) { r -= s.w; if (r <= 0) { q = s; break; } }
       const big = q.kind === 'horseshoe';
-      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? (this.rnd() < 0.45 ? 0.6 : 5) : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 6, s1: big ? 45 + this.rnd() * 40 : 24, a: big ? 0.11 : 0.08 });
+      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? (this.rnd() < 0.45 ? 0.6 : 5) : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 8, s1: big ? 45 + this.rnd() * 40 : 32, a: big ? 0.11 : 0.08 });
     }
     const sun = U.uSunCol.value, sky = U.uSkyCol.value, lum = Math.min(1.25, (sun.x + sun.y + sun.z) / 3 * 0.32 + (sky.x + sky.y + sky.z) / 3 * 0.95);
     let n = 0;
