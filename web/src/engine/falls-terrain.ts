@@ -97,14 +97,14 @@ export function makeWarp(orig: (x: number, z: number) => number): Warp {
       if (!inBox(x, z)) return y;
       if (inGorge(x, z)) return carve(x, z);
       if (inside(UPPER, x, z)) return y < 70 ? riverLevel(x, z) - 4 - 6 * (1 - sstep(20, 80, crestDist(x, z))) : y;
-      if (y < 45) { const r = riverAt(x, z); if (r.inside) return Math.min(y, r.lvl - 3 - 5 * (1 - sstep(0.6, 1.1, r.wq))); }
+      if (y < 45) { const r = riverAt(x, z); if (r.inside) return r.lvl - 4 - 6 * (1 - sstep(0.6, 1.1, r.wq)); }
       return y;
     },
     water(x, z, y) {
       if (!inBox(x, z)) return y;
       if (inGorge(x, z)) return LEVEL.gorge;
       if (inside(UPPER, x, z)) return y < 70 ? riverLevel(x, z) : y;
-      if (y < 60) { const r = riverAt(x, z); if (r.inside) return r.lvl; }
+      if (y < 75) { const r = riverAt(x, z); if (r.inside) return r.lvl; }
       return y;
     },
   };
