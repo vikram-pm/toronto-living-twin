@@ -57,7 +57,7 @@ void main(){
     vec3 fc=vec3(.86,.91,.9)*(uSunCol*(.2+.45*max(uSunDir.y,0.))*(.45+.55*sh)+uSkyCol*1.15);
     // long current lines drawn out down the flow, readable from high above
     float big=(noise(vec2(dot(q0,pr)*.011,dot(q0,dn)*.0022))*w0+noise(vec2(dot(q1,pr)*.011,dot(q1,dn)*.0022)+.5)*w1)/max(.5,w0+w1);
-    c=mix(c,fc*.8,smoothstep(.56,.8,big)*min(1.,amt*1.6)*.5);
+    c=mix(c,fc*.85,smoothstep(.5,.78,big)*min(1.,amt*3.)*.8); c=mix(c,c*.78,smoothstep(.45,.2,big)*min(1.,amt*3.)*.5);
     c=mix(c,fc,foam);
   }
   // sun: a broad glint and a field of sparkle; moon: a soft path
