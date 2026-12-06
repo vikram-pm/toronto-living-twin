@@ -6,12 +6,12 @@
  *  Levels are metres above Lake Ontario, the city's zero, set against the baked rims (Goat Island and Table Rock sit
  *  at about 81 to 94 m in the terrain): the crest at 82 m, the Chippawa pool above the rapids at about 89 m, the
  *  river below the falls at 22 m. That keeps the 57 to 60 m drop of the Horseshoe Falls. */
-import { crestH, crestA, crestB, caRim, usRim, goat } from './falls-data.ts';
+import { crestH, crestA, crestB, caRim, usRim, goat, river } from './falls-data.ts';
 
 type P = [number, number];
 export const LEVEL = { crest: 82, crestA: 85.5, pool: 89, gorge: 22, talus: 29 } as const;
 /** where the falls change anything, for a quick reject */
-export const FALLS_BOX = { x0: 21800, x1: 27600, z0: 61900, z1: 67700 } as const;
+export const FALLS_BOX = { x0: 21800, x1: 27800, z0: 54800, z1: 67700 } as const;
 /** the shallow ramp where the rebuilt gorge meets the baked lower river, 43.089 N */
 const CLOSE: [P, P] = [caRim[caRim.length - 1] as P, usRim[usRim.length - 1] as P];
 
@@ -26,13 +26,15 @@ push(crestH as P[], 1); push((goat as P[]).slice(1), 0); push((crestB as P[]).sl
 push((caRim as P[]).slice().reverse(), 0); segs.push({ a: ring[ring.length - 1], b: ring[0], k: 0 });
 const closeIdx = segs.findIndex((s) => s.a === CLOSE[1] && s.b === CLOSE[0]); if (closeIdx >= 0) segs[closeIdx].k = 3;
 export const GORGE: P[] = ring;
+const GB = ring.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+const inGorge = (x: number, z: number) => x > GB[0] && x < GB[2] && z > GB[1] && z < GB[3] && inside(GORGE, x, z);
 /** the upper river: everything upstream of the crests (only water and low ground in it are changed) */
 export const UPPER: P[] = [...(crestH as P[]), crestB[0] as P, ...(crestA as P[]), [25600, 62700], [27500, 63500], [27500, 67700], [21800, 67700], [21800, 64000], [24300, 63400]];
 export const CRESTS: { pts: P[]; kind: 'horseshoe' | 'american' | 'bridal' }[] = [{ pts: crestH as P[], kind: 'horseshoe' }, { pts: crestA as P[], kind: 'american' }, { pts: crestB as P[], kind: 'bridal' }];
 const allCrest: P[] = [...(crestH as P[]), ...(crestA as P[]), ...(crestB as P[])];
 
 export function inside(poly: P[], x: number, z: number) {
-  let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; }
+  let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j], zi = a[1], zj = b[1]; if (zi > z !== zj > z && x < ((b[0] - a[0]) * (z - zi)) / (zj - zi) + a[0]) c = !c; }
   return c;
 }
 function segDist(x: number, z: number, a: P, b: P) {
@@ -45,13 +47,31 @@ export function nearestEdge(x: number, z: number) {
   for (const s of segs) { if (s.k === 3) continue; const r = segDist(x, z, s.a, s.b); if (r.d < best.d) best = { ...r, k: s.k }; }
   return best;
 }
-export function crestDist(x: number, z: number) { let d = 1e9; for (let i = 0; i + 1 < allCrest.length; i++) { if (i === crestH.length - 1 || i === crestH.length + crestA.length - 1) continue; d = Math.min(d, segDist(x, z, allCrest[i], allCrest[i + 1]).d); } return d; }
+const CB = allCrest.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+export function crestDist(x: number, z: number) { const bx = Math.max(CB[0] - x, 0, x - CB[2]), bz = Math.max(CB[1] - z, 0, z - CB[3]), lb = Math.hypot(bx, bz); if (lb > 2300) return lb; let d = 1e9; for (let i = 0; i + 1 < allCrest.length; i++) { if (i === crestH.length - 1 || i === crestH.length + crestA.length - 1) continue; d = Math.min(d, segDist(x, z, allCrest[i], allCrest[i + 1]).d); } return d; }
 /** surface of the upper river: level at the crest, rising through the rapids to the pool */
 export function riverLevel(x: number, z: number) { const t = Math.min(1, crestDist(x, z) / 2200); return LEVEL.crest + (LEVEL.pool - LEVEL.crest) * t * t * (3 - 2 * t); }
 const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** 0 at the open northern end of the rebuilt gorge, 1 from 300 m inside it */
-function northBlend(x: number, z: number) { return sstep(0, 300, segDist(x, z, CLOSE[0], CLOSE[1]).d); }
 
+/** The lower river below the rebuilt gorge, down its centreline (OpenStreetMap) past the Rainbow Bridge, the Whirlpool Rapids
+ *  and the Whirlpool to Queenston: the bake left its water wherever the nearest shore was. Levels fall from the pool below the
+ *  falls through the rapids (about 6 m) and on toward the lake. */
+const RIVER = river as P[];
+const RIVER_LVL: [number, number][] = [[0, 22], [15, 20.5], [18, 19], [25, 13], [36, 11.5], [40, 9], [47, 6], [67, 3]];
+const lerpKeys = (k: [number, number][], i: number) => { for (let j = 1; j < k.length; j++) if (i <= k[j][0]) { const t = (i - k[j - 1][0]) / (k[j][0] - k[j - 1][0]); return k[j - 1][1] + (k[j][1] - k[j - 1][1]) * t; } return k[k.length - 1][1]; };
+/** the Whirlpool basin (Wikipedia: 43.120783 N, 79.069891 W; about 520 by 365 m) */
+export const WHIRL = { x: 25156.1, z: 58654.4, rx: 270, rz: 200 };
+// segments near each 200 m cell, so each lookup tests a handful
+const RC = 200, rgrid = new Map<number, number[]>();
+for (let k = 2; k + 1 < RIVER.length; k++) { const a = RIVER[k], b = RIVER[k + 1], m = 500; for (let gx = Math.floor((Math.min(a[0], b[0]) - m) / RC); gx <= Math.floor((Math.max(a[0], b[0]) + m) / RC); gx++) for (let gz = Math.floor((Math.min(a[1], b[1]) - m) / RC); gz <= Math.floor((Math.max(a[1], b[1]) + m) / RC); gz++) { const key = gx * 100000 + gz; let l = rgrid.get(key); if (!l) rgrid.set(key, (l = [])); l.push(k); } }
+const FAR = { d: 1e9, i: 0, tx: 0, tz: -1, lvl: 0, inside: false, wq: 9 };
+export function riverAt(x: number, z: number) {
+  const cand = rgrid.get(Math.floor(x / RC) * 100000 + Math.floor(z / RC)); if (!cand) return FAR;
+  let best = { d: 1e9, i: 0, tx: 0, tz: -1 };
+  for (const k of cand) { const a = RIVER[k], b = RIVER[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best.d) { const ll = Math.sqrt(l); best = { d, i: k + t, tx: dx / ll, tz: dz / ll }; } }
+  const wq = Math.hypot((x - WHIRL.x) / WHIRL.rx, (z - WHIRL.z) / WHIRL.rz), half = best.i > 27 && best.i < 38 ? 300 : 230;
+  return { ...best, lvl: lerpKeys(RIVER_LVL, best.i), inside: best.d < half || wq < 1.15, wq };
+}
 export interface Warp { ground(x: number, z: number, y: number): number; water(x: number, z: number, y: number): number; any(x0: number, z0: number, x1: number, z1: number): boolean }
 /** `orig` samples the baked terrain, for the height of the land behind each rim. */
 export function makeWarp(orig: (x: number, z: number) => number): Warp {
@@ -69,14 +89,16 @@ export function makeWarp(orig: (x: number, z: number) => number): Warp {
     any: (x0, z0, x1, z1) => x1 > FALLS_BOX.x0 && x0 < FALLS_BOX.x1 && z1 > FALLS_BOX.z0 && z0 < FALLS_BOX.z1,
     ground(x, z, y) {
       if (!inBox(x, z)) return y;
-      if (inside(GORGE, x, z)) { const w = northBlend(x, z); return y + (carve(x, z) - y) * w; }
-      if (y < 70 && inside(UPPER, x, z)) return riverLevel(x, z) - 4 - 6 * (1 - sstep(20, 80, crestDist(x, z)));
+      if (inGorge(x, z)) return carve(x, z);
+      if (inside(UPPER, x, z)) return y < 70 ? riverLevel(x, z) - 4 - 6 * (1 - sstep(20, 80, crestDist(x, z))) : y;
+      if (y < 45) { const r = riverAt(x, z); if (r.inside) return Math.min(y, r.lvl - 3 - 5 * (1 - sstep(0.6, 1.1, r.wq))); }
       return y;
     },
     water(x, z, y) {
       if (!inBox(x, z)) return y;
-      if (inside(GORGE, x, z)) { const w = northBlend(x, z); return y + (LEVEL.gorge - y) * w; }
-      if (y < 70 && inside(UPPER, x, z)) return riverLevel(x, z);
+      if (inGorge(x, z)) return LEVEL.gorge;
+      if (inside(UPPER, x, z)) return y < 70 ? riverLevel(x, z) : y;
+      if (y < 60) { const r = riverAt(x, z); if (r.inside) return r.lvl; }
       return y;
     },
   };

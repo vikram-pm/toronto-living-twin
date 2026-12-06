@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Engine } from './engine.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 import { flow } from './water.ts';
-import { CRESTS, GORGE, UPPER, LEVEL, inside } from './falls-terrain.ts';
+import { CRESTS, GORGE, UPPER, LEVEL, inside, riverAt, WHIRL } from './falls-terrain.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 
 /** Niagara Falls as water, not as a map: the curtains thrown off each crest on a ballistic path, green over the lip and
@@ -17,7 +17,13 @@ const G = 9.81;
 const V0 = { horseshoe: 7, american: 3.2, bridal: 2.6 } as const;
 const BOTTOM = { horseshoe: LEVEL.gorge - 1, american: LEVEL.gorge + 2, bridal: LEVEL.gorge + 2 } as const;
 const TOP = { horseshoe: LEVEL.crest, american: LEVEL.crestA, bridal: LEVEL.crestA } as const;
-const CENTER = new THREE.Vector2(24900, 63000);
+const CENTER = new THREE.Vector2(24900, 61000);
+/** the flow map covers the falls, the gorge, the Whirlpool Rapids and the Whirlpool: [x, z, w, h] */
+const FLOW_BOX = [24200, 55600, 2400, 8560] as const;
+/** white water down the lower river by centreline index: smooth deep current past the Rainbow Bridge, the Class 6 Whirlpool
+ *  Rapids from about 43.103 N to the Whirlpool, then the Devil's Hole rapids below it */
+const RAPIDS: [number, number][] = [[2, 0.14], [6, 0.06], [11, 0.1], [15, 0.35], [17, 0.78], [20, 0.95], [24, 0.9], [26, 0.6], [28, 0.4], [38, 0.3], [40, 0.5], [45, 0.55], [48, 0.15], [67, 0.06]];
+const keyed = (k: [number, number][], i: number) => { for (let j = 1; j < k.length; j++) if (i <= k[j][0]) return k[j - 1][1] + (k[j][1] - k[j - 1][1]) * ((i - k[j - 1][0]) / (k[j][0] - k[j - 1][0])); return k[k.length - 1][1]; };
 
 const CURTAIN_VERT = COMMON_VERT + /* glsl */ `
 attribute vec3 nrm; attribute vec3 fall; varying vec3 vW; varying vec3 vN; varying vec3 vF;
@@ -97,10 +103,11 @@ export class Falls {
 
   /** Foam amount, flow direction and zone over the falls, for the water shader. */
   private buildFlow() {
-    const x0 = 24250, z0 = 61950, W = 1400, H = 2200, step = 7, nw = W / step, nh = H / step, d = new Uint8Array(nw * nh * 4);
+    const x0 = FLOW_BOX[0], z0 = FLOW_BOX[1], W = FLOW_BOX[2], H = FLOW_BOX[3], step = 8, nw = W / step, nh = H / step, d = new Uint8Array(nw * nh * 4);
+    const far = { d: 1e9, px: 0, pz: 0, kind: '' };
     const near = (x: number, z: number) => { let best = { d: 1e9, px: 0, pz: 0, kind: '' }; for (const c of CRESTS) for (let i = 0; i + 1 < c.pts.length; i++) { const [ax, az] = c.pts[i], [bx, bz] = c.pts[i + 1], dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)), px = ax + dx * t, pz = az + dz * t, dd = Math.hypot(x - px, z - pz); if (dd < best.d) best = { d: dd, px, pz, kind: c.kind }; } return best; };
     for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) {
-      const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = near(x, z); let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
+      const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = z > 61300 ? near(x, z) : far; let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
       if (inside(GORGE, x, z)) {
         zone = 128; dx = -dx; dz = -dz;
         amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(70, 400, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
@@ -111,6 +118,17 @@ export class Falls {
           dx = (dx / l) * (1 - k) + rx * k; dz = (dz / l) * (1 - k) + rz * k;
         }
         amt = c.kind === 'horseshoe' ? 0.6 * (1 - sstep(220, 950, c.d)) * sstep(30, 110, c.d) : 0.8 * (1 - sstep(60, 600, c.d)) * sstep(8, 35, c.d);
+      } else {
+        const r = riverAt(x, z);
+        if (r.inside) { // the lower river: the current down the gorge, the Whirlpool Rapids, and the Whirlpool turning counterclockwise
+          dx = r.tx; dz = r.tz; amt = keyed(RAPIDS, r.i);
+          if (r.wq < 1.12) {
+            const rx = x - WHIRL.x, rz = z - WHIRL.z, rl = Math.hypot(rx, rz) || 1, vw = 1 - sstep(0.85, 1.12, r.wq);
+            const cx = rz / rl - 0.28 * rx / rl, cz = -rx / rl - 0.28 * rz / rl; // counterclockwise seen from above (x east, z south), spiralling in
+            dx = dx * (1 - vw) + cx * vw; dz = dz * (1 - vw) + cz * vw; amt = amt * (1 - vw) + (0.18 + 0.34 * sstep(0.5, 1, r.wq)) * vw;
+          }
+          zone = amt > 0.5 ? 255 : 128;
+        }
       }
       const l = Math.hypot(dx, dz) || 1; d[o] = Math.round(Math.min(1, amt) * 255); d[o + 1] = Math.round((dx / l * 0.5 + 0.5) * 255); d[o + 2] = Math.round((dz / l * 0.5 + 0.5) * 255); d[o + 3] = zone;
     }
@@ -143,7 +161,7 @@ export class Falls {
 
   private frame(dt: number) {
     const f = this.en.rig.focus, near = Math.hypot(f.x - CENTER.x, f.z - CENTER.y) < 14000 && this.en.rig.pose.dist < 30000;
-    if (near !== this.on) { this.on = near; this.group.visible = near; if (near && !this.flowTex) this.buildFlow(); flow.uFlowBox.value.z = near ? 1400 : 0; }
+    if (near !== this.on) { this.on = near; this.group.visible = near; if (near && !this.flowTex) this.buildFlow(); flow.uFlowBox.value.z = near ? FLOW_BOX[2] : 0; }
     if (!near) return;
     const t = this.en.time, sun = U.uSunCol.value, sky = U.uSkyCol.value; this.boatMat.color.setScalar(Math.min(1, (sun.x + sun.y + sun.z) / 3 * 0.3 + (sky.x + sky.y + sky.z) / 3 * 0.9 + 0.08));
     // night: the falls are lit in slowly changing colours

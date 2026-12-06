@@ -53,7 +53,7 @@ void main(){
     // streaks drawn out along the flow
     #define FN(q,o) (noise(vec2(dot(q,pr),dot(q,dn))*vec2(.04,.016)+o)*.62+noise(vec2(dot(q,pr),dot(q,dn))*vec2(.12,.05)+o+.3)*.38)
     float w0=1.-abs(2.*p0-1.), w1=1.-abs(2.*p1-1.), n=(FN(q0,0.)*w0+FN(q1,.37)*w1)/max(.5,w0+w1);
-    foam=clamp(smoothstep(.68-.45*amt,.84-.32*amt,n)*min(1.,amt*1.7)+smoothstep(.72,1.,amt)*.6,0.,.97);
+    foam=clamp(smoothstep(.68-.45*amt,.84-.32*amt,n)*min(1.,amt*1.7)+smoothstep(.72,1.,amt)*.42,0.,.97);
     vec3 fc=vec3(.86,.91,.9)*(uSunCol*(.2+.45*max(uSunDir.y,0.))*(.45+.55*sh)+uSkyCol*1.15);
     c=mix(c,fc,foam);
   }
