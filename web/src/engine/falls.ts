@@ -28,7 +28,7 @@ void main(){
   // pattern advected at the water's own falling speed: sampled at time-of-flight minus clock
   float ph=tt-uTime*.85;
   float n=noise(vec2(u*.031,ph*.21))*.5+noise(vec2(u*.093+.3,ph*.63))*.32+noise(vec2(u*.27+.7,ph*1.7))*.18;
-  float white=clamp(smoothstep(.02,.3,s)*(.5+.75*n)+smoothstep(.45,.95,s)*.45,0.,1.);
+  float white=clamp(smoothstep(.05,.42,s)*(.5+.75*n)+smoothstep(.45,.95,s)*.45,0.,1.);
   vec3 N=normalize(gl_FrontFacing?vN:-vN), V=normalize(cameraPosition-vW);
   float sh=shadowAt(vW,N)*cloudShadow(vW), wrap=max(dot(N,uSunDir),0.)*.6+.4, back=pow(max(dot(-V,uSunDir),0.),4.)*.6;
   vec3 light=uSunCol*(.18+.5*max(uSunDir.y,0.))*(wrap+back)*(.5+.5*sh)+uSkyCol*1.1;
@@ -81,14 +81,14 @@ export class Falls {
       let nx = -tz / tl, nz = tx / tl; if (!inside(GORGE, pts[i][0] + nx * 12, pts[i][1] + nz * 12)) { nx = -nx; nz = -nz; } // out over the gorge
       if (i) u += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
       const flowK = kind === 'horseshoe' ? 0.75 + 0.5 * Math.exp(-(((i / pts.length - 0.62) / 0.18) ** 2)) : 1; // the deepest water pours through the apex
-      for (let r = 0; r <= R; r++) {
-        const s = r / R, t = T * Math.pow(s, 1.15), out = v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
+      for (let r = -2; r <= R; r++) { // two rows of glassy approach upstream of the lip, then the throw
+        const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? r * 13 : v0 * flowK * t + s * s * 4, y = LEVEL.crest + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
         Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, LEVEL.crest - y, s);
         if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.22, kind });
       }
-      if (i) for (let r = 0; r < R; r++) { const a0 = (i - 1) * (R + 1) + r, b0 = i * (R + 1) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
+      if (i) for (let r = 0; r < R + 2; r++) { const a0 = (i - 1) * (R + 3) + r, b0 = i * (R + 3) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('fall', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.curtain); m.renderOrder = 34; this.group.add(m);
@@ -102,11 +102,11 @@ export class Falls {
       const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = near(x, z); let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
       if (inside(GORGE, x, z)) {
         zone = 128; dx = -dx; dz = -dz;
-        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(25, 330, c.d), 0.32 * (1 - sstep(330, 1300, c.d))) : Math.max(1 - sstep(10, 150, c.d), 0.2 * (1 - sstep(150, 500, c.d)));
+        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(20, 240, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
         const k = sstep(120, 700, c.d), l = Math.hypot(dx, dz) || 1; dx = (dx / l) * (1 - k); dz = (dz / l) * (1 - k) - k; // turning north down the gorge
       } else if (inside(UPPER, x, z)) {
         zone = 255;
-        amt = c.kind === 'horseshoe' ? 0.8 * (1 - sstep(260, 1100, c.d)) * sstep(18, 90, c.d) : 0.95 * (1 - sstep(80, 650, c.d)) * sstep(6, 30, c.d);
+        amt = c.kind === 'horseshoe' ? 0.6 * (1 - sstep(220, 950, c.d)) * sstep(30, 110, c.d) : 0.8 * (1 - sstep(60, 600, c.d)) * sstep(8, 35, c.d);
       }
       const l = Math.hypot(dx, dz) || 1; d[o] = Math.round(Math.min(1, amt) * 255); d[o + 1] = Math.round((dx / l * 0.5 + 0.5) * 255); d[o + 2] = Math.round((dz / l * 0.5 + 0.5) * 255); d[o + 3] = zone;
     }
@@ -158,11 +158,11 @@ export class Falls {
    *  rising and spreading as it slows, carried off downwind. */
   private mistStep(dt: number) {
     const wx = U.uWind.value.x, wz = U.uWind.value.y, ws = 1 + U.uWave.value * 11, M = this.mist;
-    this.acc += dt * 70;
+    this.acc += dt * 48;
     while (this.acc > 1 && this.drops.length < 2500) {
       this.acc--; const tot = this.sources.reduce((s, q) => s + q.w, 0); let r = this.rnd() * tot, q = this.sources[0]; for (const s of this.sources) { r -= s.w; if (r <= 0) { q = s; break; } }
       const big = q.kind === 'horseshoe';
-      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? 5 : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 14 : 7, s1: big ? 70 + this.rnd() * 50 : 30, a: big ? 0.2 : 0.14 });
+      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? 5 : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 6, s1: big ? 45 + this.rnd() * 40 : 24, a: big ? 0.075 : 0.06 });
     }
     const sun = U.uSunCol.value, sky = U.uSkyCol.value, lum = Math.min(1.25, (sun.x + sun.y + sun.z) / 3 * 0.32 + (sky.x + sky.y + sky.z) / 3 * 0.95);
     let n = 0;

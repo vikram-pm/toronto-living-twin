@@ -49,10 +49,11 @@ void main(){
   if(uFlowBox.z>1.&&fu.x>0.&&fu.y>0.&&fu.x<1.&&fu.y<1.){
     vec4 F=texture(uFlow,fu); vec2 dir=F.gb*2.-1.; float amt=F.r, up=step(.75,F.a);
     float ph=uTime*(up>.5?.55:.3), p0=fract(ph), p1=fract(ph+.5), run=up>.5?26.:16.;
-    vec2 q0=vW.xz-dir*p0*run, q1=vW.xz-dir*p1*run;
-    float n0=noise(q0*.021)*.55+noise(q0*.083)*.3+noise(q0*.29)*.15, n1=noise(q1*.021+.37)*.55+noise(q1*.083+.37)*.3+noise(q1*.29+.37)*.15;
-    float n=n0*(1.-abs(2.*p0-1.))+n1*(1.-abs(2.*p1-1.)); n=n/max(.5,(1.-abs(2.*p0-1.))+(1.-abs(2.*p1-1.)));
-    foam=clamp(smoothstep(.62-.4*amt,.78-.25*amt,n)*amt*1.3+amt*amt*.55,0.,.97);
+    vec2 q0=vW.xz-dir*p0*run, q1=vW.xz-dir*p1*run, dn=normalize(dir+vec2(1e-4)), pr=vec2(-dn.y,dn.x);
+    // streaks drawn out along the flow
+    #define FN(q,o) (noise(vec2(dot(q,pr),dot(q,dn))*vec2(.045,.011)+o)*.55+noise(vec2(dot(q,pr),dot(q,dn))*vec2(.15,.04)+o+.3)*.3+noise((q)*.31+o)*.15)
+    float w0=1.-abs(2.*p0-1.), w1=1.-abs(2.*p1-1.), n=(FN(q0,0.)*w0+FN(q1,.37)*w1)/max(.5,w0+w1);
+    foam=clamp(smoothstep(.68-.45*amt,.84-.32*amt,n)*min(1.,amt*1.7)+amt*amt*amt*.65,0.,.97);
     vec3 fc=vec3(.86,.91,.9)*(uSunCol*(.2+.45*max(uSunDir.y,0.))*(.45+.55*sh)+uSkyCol*1.15);
     c=mix(c,fc,foam);
   }
