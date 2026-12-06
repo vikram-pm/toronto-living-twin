@@ -7,7 +7,7 @@ import { decodeHeight, type Sections } from './codec.ts';
 import { roadRuns, type RoadTile } from './roads.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { AREAS } from '../area.ts';
-import { makeWarp, type Warp } from './falls-terrain.ts';
+import { makeWarp, deckAt, type Warp } from './falls-terrain.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
@@ -112,7 +112,7 @@ export class City {
     const w = this.warp!, S = t.kind === 'f' || t.kind === 'l' ? 4000 : 1000; if (!w.any(t.cx - S / 2, t.cz - S / 2, t.cx + S / 2, t.cz + S / 2)) return;
     const orig = (w as any).orig as (x: number, z: number) => number;
     const each = (p: Int16Array | undefined, f: (x: number, z: number, y: number) => number) => { if (!p) return; for (let i = 0; i < p.length; i += 4) { const x = t.cx + p[i] / 16, z = t.cz + p[i + 2] / 16, y = p[i + 1] / 16, ny = f(x, z, y); if (ny !== y) p[i + 1] = Math.max(-32767, Math.min(32767, Math.round(ny * 16))); } };
-    if (t.kind === 'g' || t.kind === 'f') { each(s.bp, w.ground); each(s.op, (x, z, y) => y + w.ground(x, z, orig(x, z)) - orig(x, z)); each(s.wp, w.water);
+    if (t.kind === 'g' || t.kind === 'f') { each(s.bp, w.ground); each(s.op, (x, z, y) => { const d = deckAt(x, z); return d !== null ? d + 0.12 : y + w.ground(x, z, orig(x, z)) - orig(x, z); }); each(s.sp, (x, z, y) => { const d = deckAt(x, z); return d !== null ? d - 1.2 : y; }); each(s.wp, w.water);
       // the water's own triangles that now span the drop would show as a sloping sheet behind the curtain: drop them
       if (s.wp && s.wi) { const p = s.wp as Int16Array, ix = s.wi as Uint16Array | Uint32Array, keep: number[] = []; let cut = 0; for (let i = 0; i < ix.length; i += 3) { const a = p[ix[i] * 4 + 1], b = p[ix[i + 1] * 4 + 1], c = p[ix[i + 2] * 4 + 1]; if (Math.max(a, b, c) - Math.min(a, b, c) > 6 * 16) { cut++; continue; } keep.push(ix[i], ix[i + 1], ix[i + 2]); } if (cut) s.wi = ix instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep); } }
     else if (t.kind === 't') each(s.t, (x, z, y) => { const o = orig(x, z); return y + w.ground(x, z, o) - o; });

@@ -3,6 +3,7 @@ import type { Engine } from './engine.ts';
 import { Kit, kitMaterial, lampMaterial } from './niagara-kit.ts';
 import { TALL } from './niagara-tall.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
+import { DECKS } from './falls-terrain.ts';
 
 /** Niagara Falls' own skyline and crossings, built from published dimensions and OpenStreetMap geometry:
  *  - the Fallsview and Clifton Hill towers at their mapped heights (Hilton, Embassy Suites, Fallsview Casino, Sheraton, Marriott,
@@ -70,7 +71,7 @@ export class Landmarks {
   private arch(h: (p: THREE.Vector2) => number, o: { a: THREE.Vector2; b: THREE.Vector2; span: number; ribGap: number; ribDepth: number; width: number; style: 'open' | 'braced'; colour: THREE.Color; lamps: boolean }) {
     const k = new Kit(), lamps = new Kit(), L = o.a.distanceTo(o.b), ax = new THREE.Vector2().subVectors(o.b, o.a).normalize(), sd = new THREE.Vector2(-ax.y, ax.x), M = new THREE.Vector2().addVectors(o.a, o.b).multiplyScalar(0.5);
     const at = (t: number, s: number, y: number) => V(M.x + ax.x * t + sd.x * s, y, M.y + ax.y * t + sd.y * s);
-    const deck = Math.max(h(o.a), h(o.b)) + 0.4; let water = 1e9; for (let t = -o.span / 3; t <= o.span / 3; t += 10) water = Math.min(water, h(new THREE.Vector2(M.x + ax.x * t, M.y + ax.y * t)));
+    const deck = Math.max(h(o.a), h(o.b)) + 0.4; DECKS.push({ ax: o.a.x, az: o.a.y, bx: o.b.x, bz: o.b.y, w: o.width, y: deck }); let water = 1e9; for (let t = -o.span / 3; t <= o.span / 3; t += 10) water = Math.min(water, h(new THREE.Vector2(M.x + ax.x * t, M.y + ax.y * t)));
     const half = o.span / 2, spring = Math.min(water + 15, deck - 25), crown = deck - (o.style === 'open' ? 4.6 : 10), archY = (t: number) => spring + (crown - spring) * (1 - (t / half) ** 2);
     const ribs = [-o.ribGap / 2, o.ribGap / 2], seg = 36;
     // arch ribs and their lateral bracing
