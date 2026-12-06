@@ -125,7 +125,7 @@ export class Falls {
           if (r.wq < 1.12) {
             const rx = x - WHIRL.x, rz = z - WHIRL.z, rl = Math.hypot(rx, rz) || 1, vw = 1 - sstep(0.85, 1.12, r.wq);
             const cx = rz / rl - 0.28 * rx / rl, cz = -rx / rl - 0.28 * rz / rl; // counterclockwise seen from above (x east, z south), spiralling in
-            dx = dx * (1 - vw) + cx * vw; dz = dz * (1 - vw) + cz * vw; amt = amt * (1 - vw) + (0.34 + 0.4 * sstep(0.45, 1, r.wq) + 0.18 * Math.max(0, Math.sin(Math.atan2(rz, rx) * 3 + rl * 0.02))) * vw; // spiral bands of foam
+            dx = dx * (1 - vw) + cx * vw; dz = dz * (1 - vw) + cz * vw; amt = amt * (1 - vw) + (0.26 + 0.22 * sstep(0.4, 1, r.wq) * (0.5 + 0.5 * Math.sin(Math.atan2(rz, rx) * 2 + rl * 0.035)) + 0.14 * Math.max(0, Math.sin(Math.atan2(rz, rx) * 3 - rl * 0.05))) * vw; // spiral bands of foam
           }
           zone = amt > 0.5 ? 255 : 128;
         }
