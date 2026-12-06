@@ -106,7 +106,10 @@ export class Falls {
         amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(70, 400, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
         const k = sstep(120, 700, c.d), l = Math.hypot(dx, dz) || 1; dx = (dx / l) * (1 - k); dz = (dz / l) * (1 - k) - k; // turning north down the gorge
       } else if (inside(UPPER, x, z)) {
-        zone = 255;
+        zone = 255; { // the river comes down from the south-east and only bends into the crest in the last few hundred metres
+          const k = sstep(60, 320, c.d), l = Math.hypot(dx, dz) || 1, rx = c.kind === 'horseshoe' ? -0.72 : -0.86, rz = c.kind === 'horseshoe' ? -0.69 : -0.5;
+          dx = (dx / l) * (1 - k) + rx * k; dz = (dz / l) * (1 - k) + rz * k;
+        }
         amt = c.kind === 'horseshoe' ? 0.6 * (1 - sstep(220, 950, c.d)) * sstep(30, 110, c.d) : 0.8 * (1 - sstep(60, 600, c.d)) * sstep(8, 35, c.d);
       }
       const l = Math.hypot(dx, dz) || 1; d[o] = Math.round(Math.min(1, amt) * 255); d[o + 1] = Math.round((dx / l * 0.5 + 0.5) * 255); d[o + 2] = Math.round((dz / l * 0.5 + 0.5) * 255); d[o + 3] = zone;
