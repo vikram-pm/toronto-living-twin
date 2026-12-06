@@ -51,7 +51,6 @@ export function riverLevel(x: number, z: number) { const t = Math.min(1, crestDi
 const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 0 at the open northern end of the rebuilt gorge, 1 from 300 m inside it */
 function northBlend(x: number, z: number) { return sstep(0, 300, segDist(x, z, CLOSE[0], CLOSE[1]).d); }
-const hash = (x: number, z: number) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 export interface Warp { ground(x: number, z: number, y: number): number; water(x: number, z: number, y: number): number; any(x0: number, z0: number, x1: number, z1: number): boolean }
 /** `orig` samples the baked terrain, for the height of the land behind each rim. */
@@ -59,10 +58,8 @@ export function makeWarp(orig: (x: number, z: number) => number): Warp {
   const carve = (x: number, z: number) => {
     const e = nearestEdge(x, z), L = LEVEL.gorge;
     if (e.k === 1) return LEVEL.crest - (LEVEL.crest - (L - 12)) * sstep(0, 20, e.d); // the Horseshoe plunges straight into its pool
-    if (e.k === 2) { // the American and Bridal Veil falls land on a talus of fallen rock
-      if (e.d < 6) return LEVEL.crestA - (LEVEL.crestA - LEVEL.talus) * (e.d / 6);
-      return L - 5 + (LEVEL.talus - (L - 5)) * (1 - sstep(8, 40, e.d)) + (hash(Math.floor(x / 9), Math.floor(z / 9)) - 0.5) * 4 * (1 - sstep(10, 40, e.d));
-    }
+    // the American and Bridal Veil falls: the face, then rock just under the white water at the foot
+    if (e.k === 2) return e.d < 8 ? LEVEL.crestA - (LEVEL.crestA - (L - 3)) * (e.d / 8) : L - 3 - 4 * sstep(8, 60, e.d);
     // rim: the land behind the cliff, a near-vertical face, then the talus slope into the river
     const nx = e.px - x, nz = e.pz - z, n = Math.hypot(nx, nz) || 1, rim = Math.max(L + 30, orig(e.px + (nx / n) * 35, e.pz + (nz / n) * 35));
     const t = Math.min(1, e.d / 48); return rim - (rim - (L - 6)) * (1 - Math.pow(1 - t, 2.6));
