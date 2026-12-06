@@ -56,8 +56,9 @@ const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.
 /** The lower river below the rebuilt gorge, down its centreline (OpenStreetMap) past the Rainbow Bridge, the Whirlpool Rapids
  *  and the Whirlpool to Queenston: the bake left its water wherever the nearest shore was. Levels fall from the pool below the
  *  falls through the rapids (about 6 m) and on toward the lake. */
-const RIVER = river as P[];
+export const RIVER = river as P[];
 const RIVER_LVL: [number, number][] = [[0, 22], [15, 20.5], [18, 19], [25, 13], [36, 11.5], [40, 9], [47, 6], [67, 3]];
+export const riverLevelAt = (i: number) => lerpKeys(RIVER_LVL, i);
 const lerpKeys = (k: [number, number][], i: number) => { for (let j = 1; j < k.length; j++) if (i <= k[j][0]) { const t = (i - k[j - 1][0]) / (k[j][0] - k[j - 1][0]); return k[j - 1][1] + (k[j][1] - k[j - 1][1]) * t; } return k[k.length - 1][1]; };
 /** the Whirlpool basin (Wikipedia: 43.120783 N, 79.069891 W; about 520 by 365 m) */
 export const WHIRL = { x: 25156.1, z: 58654.4, rx: 270, rz: 200 };

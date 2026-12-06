@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Engine } from './engine.ts';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
-import { flow } from './water.ts';
-import { CRESTS, GORGE, UPPER, LEVEL, inside, riverAt, WHIRL } from './falls-terrain.ts';
+import { flow, waterMaterial } from './water.ts';
+import { CRESTS, GORGE, UPPER, LEVEL, inside, riverAt, WHIRL, RIVER, riverLevelAt } from './falls-terrain.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
 
 /** Niagara Falls as water, not as a map: the curtains thrown off each crest on a ballistic path, green over the lip and
@@ -72,7 +72,7 @@ export class Falls {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const pts = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: SOFT_VERT, fragmentShader: SOFT_FRAG, uniforms: { uScale: { value: 800 } }, transparent: true, depthWrite: false })); pts.frustumCulled = false; pts.renderOrder = 36;
     this.group.add(pts); this.mist = { pts, pos, size, alpha, col };
-    this.buildBoats();
+    this.buildBoats(); this.buildRiver();
     en.onFrame.push((dt) => this.frame(dt));
   }
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
@@ -137,6 +137,24 @@ export class Falls {
     flow.uFlowBox.value.set(x0, z0, W, H);
   }
 
+  /** The lower river's own surface. The bake counts the gorge below the Rainbow Bridge as part of Lake Ontario, so it showed the
+   *  lake plane at lake level; this lays the river at its real levels down the centreline and over the Whirlpool, wider than the
+   *  gorge so the cliffs trim it. */
+  private buildRiver() {
+    const P: number[] = [], I: number[] = [], push = (x: number, y: number, z: number) => { P.push(x, y, z, 0); return P.length / 4 - 1; };
+    let prev: [number, number] | null = null;
+    for (let k = 6; k + 1 < RIVER.length; k++) {
+      const a = RIVER[k], b = RIVER[k + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 25));
+      for (let j = 0; j < n; j++) {
+        const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, i = k + t, dl = Math.hypot(b[0] - a[0], b[1] - a[1]), sx = -(b[1] - a[1]) / dl, sz = (b[0] - a[0]) / dl, w = i > 27 && i < 38 ? 320 : 250, y = riverLevelAt(i);
+        const l = push(x + sx * w, y, z + sz * w), r = push(x - sx * w, y, z - sz * w); if (prev) I.push(prev[0], prev[1], l, prev[1], r, l); prev = [l, r];
+      }
+    }
+    const c = push(WHIRL.x, riverLevelAt(33), WHIRL.z), ring: number[] = []; for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; ring.push(push(WHIRL.x + Math.cos(a) * WHIRL.rx * 1.25, riverLevelAt(33), WHIRL.z + Math.sin(a) * WHIRL.rz * 1.25)); }
+    for (let i = 0; i < 48; i++) I.push(c, ring[(i + 1) % 48], ring[i]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('pos4', new THREE.Float32BufferAttribute(P, 4)); g.setAttribute('position', new THREE.Float32BufferAttribute(P.filter((_, i) => i % 4 !== 3), 3)); g.setIndex(I); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, waterMaterial('inland')); m.renderOrder = 4; this.group.add(m);
+  }
   private buildBoats() {
     const shaded = (w: number, h: number, l: number, col: number) => {
       const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), n = g.getAttribute('normal'), c = new Float32Array(n.count * 3), base = new THREE.Color(col);
