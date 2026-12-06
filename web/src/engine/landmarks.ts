@@ -26,7 +26,8 @@ export class Landmarks {
     this.group.visible = false; en.scene.add(this.group);
     const h = (p: THREE.Vector2) => en.city.height(p.x, p.y);
     this.buildings(h); this.skylon(h);
-    this.arch(h, { a: LL(43.091541, -79.069802), b: LL(43.088928, -79.066124), span: 290, ribGap: 17, ribDepth: 3.7, width: 21, style: 'open', colour: STEEL, lamps: true });
+    this.arch(h, { a: LL(43.09169, -79.06957), b: LL(43.08897, -79.06598), // midway between the two mapped carriageways
+      span: 290, ribGap: 17, ribDepth: 3.7, width: 21, style: 'open', colour: STEEL, lamps: true });
     this.arch(h, { a: LL(43.109, -79.05976), b: LL(43.10941, -79.05686), span: 168, ribGap: 9, ribDepth: 3, width: 10, style: 'braced', colour: col(0.5, 0.52, 0.5), lamps: false });
     this.arch(h, { a: LL(43.10818, -79.05997), b: LL(43.10903, -79.05646), span: 195, ribGap: 9, ribDepth: 3.4, width: 9, style: 'braced', colour: RUST, lamps: false });
     this.aeroCar(h);

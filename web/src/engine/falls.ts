@@ -22,7 +22,7 @@ const CENTER = new THREE.Vector2(24900, 61000);
 const FLOW_BOX = [24200, 55600, 2400, 8560] as const;
 /** white water down the lower river by centreline index: smooth deep current past the Rainbow Bridge, the Class 6 Whirlpool
  *  Rapids from about 43.103 N to the Whirlpool, then the Devil's Hole rapids below it */
-const RAPIDS: [number, number][] = [[2, 0.14], [6, 0.06], [11, 0.1], [15, 0.35], [17, 0.78], [20, 0.95], [24, 0.9], [26, 0.6], [28, 0.4], [38, 0.3], [40, 0.5], [45, 0.55], [48, 0.15], [67, 0.06]];
+const RAPIDS: [number, number][] = [[2, 0.3], [6, 0.24], [11, 0.24], [15, 0.4], [17, 0.78], [20, 0.95], [24, 0.9], [26, 0.6], [28, 0.4], [38, 0.3], [40, 0.5], [45, 0.55], [48, 0.15], [67, 0.06]];
 const keyed = (k: [number, number][], i: number) => { for (let j = 1; j < k.length; j++) if (i <= k[j][0]) return k[j - 1][1] + (k[j][1] - k[j - 1][1]) * ((i - k[j - 1][0]) / (k[j][0] - k[j - 1][0])); return k[k.length - 1][1]; };
 
 const CURTAIN_VERT = COMMON_VERT + /* glsl */ `
@@ -110,7 +110,7 @@ export class Falls {
       const x = x0 + (i + 0.5) * step, z = z0 + (j + 0.5) * step, o = (j * nw + i) * 4, c = z > 61300 ? near(x, z) : far; let amt = 0, zone = 0, dx = c.px - x, dz = c.pz - z;
       if (inside(GORGE, x, z)) {
         zone = 128; dx = -dx; dz = -dz;
-        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(70, 400, c.d), 0.16 * (1 - sstep(240, 1000, c.d))) : Math.max(1 - sstep(8, 110, c.d), 0.12 * (1 - sstep(110, 420, c.d)));
+        amt = c.kind === 'horseshoe' ? Math.max(1 - sstep(25, 190, c.d), 0.62 * (1 - sstep(150, 520, c.d)), 0.3 * (1 - sstep(500, 1400, c.d)), 0.24) : Math.max(1 - sstep(6, 70, c.d), 0.45 * (1 - sstep(60, 300, c.d)), 0.24);
         const k = sstep(120, 700, c.d), l = Math.hypot(dx, dz) || 1; dx = (dx / l) * (1 - k); dz = (dz / l) * (1 - k) - k; // turning north down the gorge
       } else if (inside(UPPER, x, z)) {
         zone = 255; { // the river comes down from the south-east and only bends into the crest in the last few hundred metres
@@ -143,10 +143,10 @@ export class Falls {
   private buildRiver() {
     const P: number[] = [], I: number[] = [], push = (x: number, y: number, z: number) => { P.push(x, y, z, 0); return P.length / 4 - 1; };
     let prev: [number, number] | null = null;
-    for (let k = 6; k + 1 < RIVER.length; k++) {
+    for (let k = 1; k + 1 < RIVER.length; k++) {
       const a = RIVER[k], b = RIVER[k + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 25));
       for (let j = 0; j < n; j++) {
-        const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, i = k + t, dl = Math.hypot(b[0] - a[0], b[1] - a[1]), sx = -(b[1] - a[1]) / dl, sz = (b[0] - a[0]) / dl, w = i > 27 && i < 38 ? 320 : 250, y = riverLevelAt(i);
+        const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, i = k + t, dl = Math.hypot(b[0] - a[0], b[1] - a[1]), sx = -(b[1] - a[1]) / dl, sz = (b[0] - a[0]) / dl, w = i > 27 && i < 38 ? 320 : 250, y = riverLevelAt(i) - 0.35; // just under the falls pool's own water where they overlap
         const l = push(x + sx * w, y, z + sz * w), r = push(x - sx * w, y, z - sz * w); if (prev) I.push(prev[0], prev[1], l, prev[1], r, l); prev = [l, r];
       }
     }
@@ -198,11 +198,11 @@ export class Falls {
    *  rising and spreading as it slows, carried off downwind. */
   private mistStep(dt: number) {
     const wx = U.uWind.value.x, wz = U.uWind.value.y, ws = 1 + U.uWave.value * 11, M = this.mist;
-    this.acc += dt * 60;
+    this.acc += dt * 46;
     while (this.acc > 1 && this.drops.length < 2500) {
       this.acc--; const tot = this.sources.reduce((s, q) => s + q.w, 0); let r = this.rnd() * tot, q = this.sources[0]; for (const s of this.sources) { r -= s.w; if (r <= 0) { q = s; break; } }
       const big = q.kind === 'horseshoe';
-      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? (this.rnd() < 0.45 ? 0.6 : 5) : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 8, s1: big ? 45 + this.rnd() * 40 : 32, a: big ? 0.11 : 0.08 });
+      this.drops.push({ x: q.x + (this.rnd() - 0.5) * 12, y: q.y, z: q.z + (this.rnd() - 0.5) * 12, vx: q.nx * (3 + this.rnd() * 5), vy: (big ? (this.rnd() < 0.25 ? 0.6 : 5) : 2.5) + this.rnd() * 4, vz: q.nz * (3 + this.rnd() * 5), age: 0, life: (big ? 26 : 12) + this.rnd() * 18, s0: big ? 10 : 8, s1: big ? 45 + this.rnd() * 40 : 32, a: big ? 0.07 : 0.06 });
     }
     const sun = U.uSunCol.value, sky = U.uSkyCol.value, lum = Math.min(1.25, (sun.x + sun.y + sun.z) / 3 * 0.32 + (sky.x + sky.y + sky.z) / 3 * 0.95);
     let n = 0;

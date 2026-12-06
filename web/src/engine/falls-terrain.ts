@@ -84,7 +84,7 @@ export interface Warp { ground(x: number, z: number, y: number): number; water(x
 export function makeWarp(orig: (x: number, z: number) => number): Warp {
   const carve = (x: number, z: number) => {
     const e = nearestEdge(x, z), L = LEVEL.gorge;
-    if (e.k === 1) return LEVEL.crest - (LEVEL.crest - (L - 12)) * sstep(0, 20, e.d); // the Horseshoe plunges straight into its pool
+    if (e.k === 1) return LEVEL.crest - (LEVEL.crest - (L - 12)) * sstep(0, 5, e.d); // the Horseshoe plunges straight into its pool
     // the American and Bridal Veil falls: the face, then rock just under the white water at the foot
     if (e.k === 2) return e.d < 8 ? LEVEL.crestA - (LEVEL.crestA - (L - 3)) * (e.d / 8) : L - 3 - 4 * sstep(8, 60, e.d);
     // rim: the land behind the cliff, a near-vertical face, then the talus slope into the river
