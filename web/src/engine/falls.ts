@@ -35,7 +35,7 @@ void main(){
   vec3 green=vec3(.085,.4,.31)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
   float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); green=mix(green,sky(reflect(-V,N)),fr*(1.-white));
   vec3 c=mix(green,foam,white)+uIllum*(.35+.65*white)*uNight;
-  float a=mix(.8,.95,white)*mix(1.,smoothstep(.12,.42,n),s*.55)*(1.-smoothstep(.8,1.,s)*.75)*ap;
+  float a=mix(.82,.97,white)*mix(1.,smoothstep(.1,.4,n),s*.3)*(1.-smoothstep(.8,1.,s)*.75)*ap;
   gl_FragColor=vec4(fog(c,vW,cameraPosition),a);
 }`;
 
