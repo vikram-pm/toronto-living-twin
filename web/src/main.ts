@@ -17,7 +17,7 @@ import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import { h, hourIn } from './ui/dom.ts';
-import { AREA, CITY } from './area.ts';
+import { AREA, AREAS } from './area.ts';
 
 const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
 const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
@@ -52,7 +52,8 @@ const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v)
 const risk = new ClimateRisk(en, () => { const t: any = clock.env('tide'); return typeof t?.levelMsl === 'number' ? t.levelMsl : null; }); app.risk = risk;
 const scen = new Scenarios(en); app.scen = scen; traffic.extra = (x, z, m) => scen.road(x, z, m);
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
-fetch(CITY + '/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
+Promise.all(AREAS.map((a) => fetch(a.base + '/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).catch(() => null))).then((all) => {
+  const got = all.filter(Boolean), d = { poi: got.flatMap((x: any) => x.poi), places: got.flatMap((x: any) => x.places), streets: got.flatMap((x: any) => x.streets) };   // every area's places, searchable together
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
   app.poi = d.poi.map((p: any): Poi => ({ n: p.n, k: K[p.k.split('=')[1]] ?? p.k.split('=')[1].replace(/_/g, ' ').replace(/^./, (c: string) => c.toUpperCase()), x: p.x, z: -p.y, w: p.w })); for (const p of d.places) app.poi.push({ n: p.n, k: p.k[0].toUpperCase() + p.k.slice(1), x: p.x, z: -p.y, w: p.k === 'city' || p.k === 'town' ? 2 : 1 }); app.streets = d.streets.map((s: any) => [s[0], s[1], -s[2]]);
   for (const q of en.city.meta.hoods) L.push({ n: q.n, x: q.x, z: -q.y, rank: 20 - Math.min(9, q.a / 1.2e6), cls: 'hood', lo: 0.9, hi: 13, pad: 20 });
