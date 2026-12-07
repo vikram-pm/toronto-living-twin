@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living Toronto: climate risk and disaster digital twin · Case study · Vikram Seenivasan</title>
-<meta name="description" content="Case study: a live 3D digital twin of Toronto where floods, snowstorms, outages and a CN Tower fire follow real physics, and response plans can be compared.">
-<meta property="og:title" content="Living Toronto: climate risk and disaster digital twin">
+<title>Digital Twin: Toronto &amp; Niagara Falls · Case study · Vikram Seenivasan</title>
+<meta name="description" content="Case study: a live 3D digital twin of Toronto and Niagara Falls for climate risk and disaster management, with real physics, live feeds, OpenUSD and Blender.">
+<meta property="og:title" content="Digital Twin: Toronto &amp; Niagara Falls">
 <meta property="og:image" content="https://vikram-pm.github.io/toronto-living-twin/case-study/img/hero.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Raleway:wght@700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -16,7 +16,7 @@ h1{font:900 clamp(34px,6vw,58px)/1.02 Raleway,sans-serif;letter-spacing:-.02em;m
 .lead{font-size:19px;color:var(--dim);max-width:720px;margin:0}
 .by{margin-top:14px;font-size:14px;color:var(--dim)}
 .hero{max-width:1100px;margin:28px auto 0;padding:0 24px}.hero img{width:100%;border-radius:22px;display:block;box-shadow:0 30px 60px -30px rgba(14,42,197,.35)}
-.hero p{font-size:13px;color:var(--dim);margin:8px 4px 0}
+.hero p{font-size:13px;color:var(--dim);margin:8px 4px 0}.hero video{width:100%;border-radius:22px;display:block;background:#11171c;box-shadow:0 30px 60px -30px rgba(14,42,197,.35)}.demo{margin:16px 4px 0;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:15px}.demo a{font-weight:600;margin-left:6px}.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:16px 0}.skills div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}.skills b{display:block;margin-bottom:4px}.skills span{font-size:14px;color:var(--dim)}
 main{max-width:820px;margin:0 auto;padding:24px 24px 80px}
 h2{font:800 28px/1.15 Raleway,sans-serif;margin:56px 0 12px;letter-spacing:-.01em}
 .tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:14px;background:#fff}
@@ -27,14 +27,14 @@ a{color:var(--acc)}figure{margin:24px 0}figure img{width:100%;border-radius:14px
 figcaption{font-size:13.5px;color:var(--dim);margin-top:8px}.arch{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px}
 li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding:30px}
 </style></head><body>
-<nav class="top"><a href="https://vikram-pm.github.io/">← Vikram Seenivasan</a><a class="cta" href="https://vikram-pm.github.io/toronto-living-twin/">Open the live twin</a></nav>
-<header><div class="eyebrow">Case study · Digital twin · Climate and disaster risk</div>
-<h1>Living Toronto</h1>
-<p class="lead">A live 3D digital twin of Toronto where floods, snowstorms, outages and a CN Tower fire follow real physics, and every response plan can be switched on and compared.</p>
+<nav class="top"><a href="https://vikram-pm.github.io/">← Vikram Seenivasan</a><a class="cta" href="mailto:vikramkumar.seenivasan@gmail.com?subject=Digital%20Twin%20live%20demo">Request a live demo</a></nav>
+<header><div class="eyebrow">Case study · Climate risk · Disaster management</div>
+<h1>Digital Twin</h1>
+<p class="lead">A live 3D digital twin of Toronto and Niagara Falls where floods, snowstorms, outages, a CN Tower fire and the falls themselves follow real physics, and every response plan can be switched on and compared.</p>
 <div class="by">Vikram Seenivasan · Personal project · December 2026</div></header>
-<div class="hero"><img src="img/hero.jpg" alt="Downtown Toronto skyline at golden hour, rendered in Blender from the twin's OpenUSD export"><p>Downtown Toronto rendered in Blender (Cycles) from the twin's nightly OpenUSD export.</p></div>
+<div class="hero"><video controls playsinline preload="metadata" poster="img/poster.jpg" src="digital-twin-demo.mp4" id="demo"></video><p>End-to-end demo (4 minutes): Toronto live, climate risk, every disaster scenario, Niagara Falls, the night fireworks, and the OpenUSD and Blender pipeline.</p><div class="demo"><b>Live demo on request.</b> The twin runs on my local server, so I show it live on a call. <a href="mailto:vikramkumar.seenivasan@gmail.com?subject=Digital%20Twin%20live%20demo">Request a live demo</a></div></div>
 <main><h2>Overview</h2>
-<p>Living Toronto is a live 3D digital twin of Toronto that answers two questions with physics, not guesses: which buildings and mortgages a flood puts at risk, and what a disaster does to the city and how a response plan changes the outcome.</p>
+<p>Digital Twin is a live 3D model of Toronto and Niagara Falls that answers two questions with physics, not guesses: which buildings and mortgages a flood puts at risk, and what a disaster does to the city and how a response plan changes the outcome.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -53,15 +53,15 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 </tr>
 <tr>
 <td>Built with</td>
-<td>Three.js, TypeScript, Node, Python data bake, GitHub Actions, OpenUSD export, Blender (Cycles)</td>
+<td>Three.js and GLSL, TypeScript, Node, Python data bake, GitHub Actions, OpenUSD, Blender (Cycles), Playwright</td>
 </tr>
 <tr>
-<td>Live</td>
-<td><a href="https://vikram-pm.github.io/toronto-living-twin/">vikram-pm.github.io/toronto-living-twin</a></td>
+<td>Demo</td>
+<td>Video on this page; live demo on request (runs on a local server)</td>
 </tr>
 <tr>
 <td>Scenarios</td>
-<td>Flood, snowstorm, power outage, area evacuation, CN Tower fire, planned demolition</td>
+<td>Flood, snowstorm, power outage, area evacuation, CN Tower fire, planned demolition; Niagara Falls with nightly fireworks</td>
 </tr>
 </tbody>
 </table></div>
@@ -157,13 +157,30 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <li><strong>CN Tower fire:</strong> three events (kitchen fire, the 2017 antenna fire, a major pod incident) with flames, smoke on the live wind, falling glass and debris, the six outside elevators, fire trucks, ambulances, a cordon and an incident report from ignition.</li>
 <li><strong>Demolition:</strong> a planned implosion of a fictional 40-storey tower, with the collapse, rubble pile, dust surge and exclusion zone.</li>
 <li><strong>Compare:</strong> every scenario shows no response against your plan, side by side.</li>
+<li><strong>Niagara Falls:</strong> a second area in the same scene, 110 km away. The Horseshoe, American and Bridal Veil Falls are rebuilt from their mapped crests, with ballistic curtains, foam on a flow map, a mist plume on the live wind and the tour boats; the Rainbow, Whirlpool Rapids and Michigan Central arch bridges; the Skylon Tower, SkyWheel and Fallsview towers at their mapped heights; the Whirlpool and its Aero Car; and nightly 10 p.m. fireworks over the illuminated falls.</li>
 </ul>
 <figure><img src='img/fire.jpg' alt='CN Tower major incident at minute 9: roof fire, falling debris and smoke carried on the live wind' loading='lazy'><figcaption>CN Tower major incident at minute 9: roof fire, falling debris and smoke carried on the live wind</figcaption></figure>
 <figure><img src='img/smoke.jpg' alt='Kitchen fire with the response plan on: the purple band is where smoke reaches street level downwind' loading='lazy'><figcaption>Kitchen fire with the response plan on: the purple band is where smoke reaches street level downwind</figcaption></figure>
 <figure><img src='img/demo.jpg' alt='Planned demolition of a fictional tower, 25 seconds after the collapse starts: the dust surge spreads along the streets' loading='lazy'><figcaption>Planned demolition of a fictional tower, 25 seconds after the collapse starts: the dust surge spreads along the streets</figcaption></figure>
+<h2>Skills and tools used</h2>
+<p>The project covers the full path from open data to a product people can use, and every part was built and tested by me.</p>
+<div class="skills">
+<div><b>Product management</b><span>Discovery, user needs, scope and responsible limits, prioritised roadmap, success measures, demo storytelling</span></div>
+<div><b>3D graphics</b><span>Three.js and WebGL2 with hand-written GLSL: terrain, water, building facades, falls curtains, fire, smoke, mist and fireworks; shadows, fog and day–night lighting</span></div>
+<div><b>Front end</b><span>TypeScript, Vite, a Google Maps-style side panel, web workers for tile decoding, accessible controls</span></div>
+<div><b>Back end</b><span>Node server: live transit, flight, ship, bike-share, weather and lake feeds, road restrictions, history playback</span></div>
+<div><b>Data engineering</b><span>Python bake from OpenStreetMap, Overture Maps, City of Toronto 3D Massing and elevation data; a custom compressed tile codec; a 50 m exposure grid</span></div>
+<div><b>OpenUSD</b><span>Stages, layers and sublayer composition, defaultPrim and model kind, UsdGeom meshes, displayColor primvars, UsdShade and UsdPreviewSurface, .usda and .usdc</span></div>
+<div><b>Blender</b><span>USD import, scripted scenes in Python (bpy), Cycles rendering with a physical sky and sun, headless batch renders</span></div>
+<div><b>Physics modelling</b><span>Hydrology, hydraulics, fire and smoke, crowd evacuation, vehicle dynamics, structural collapse, ballistics and drag</span></div>
+<div><b>Climate risk and finance</b><span>Flood exposure on a sample mortgage book, depth-damage curves, dollar exposure by area</span></div>
+<div><b>DevOps</b><span>GitHub Actions bakes and releases, GitHub Pages, Docker and Caddy deploy scripts, Cloudflare tunnel</span></div>
+<div><b>Quality</b><span>62 unit tests on the physics, Playwright browser checks, and a scripted end-to-end demo recording</span></div>
+<div><b>AI-assisted building</b><span>Worked with Claude as a coding partner to research, build, test and ship at speed</span></div>
+</div>
 <h2>Architecture and data</h2>
 <p>Open city data is baked nightly into tiles, live feeds pass through a small Node server, and all scenario physics runs in the visitor's browser, so a scenario costs nothing to serve.</p>
-<figure class='wide'><svg class='arch' viewBox='0 0 760 436' role='img' aria-label='Architecture: open data and live feeds flow through a bake and a server into the browser, where the physics runs' font-size='13' font-family='Inter, system-ui, sans-serif'><defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#a7b0c0'/></marker></defs><text x='24' y='30' font-size='15' font-weight='600' fill='#0f172a'>Data flows in; the physics runs in the browser</text><g fill='none' stroke='#a7b0c0' stroke-width='1.25'><path d='M224 104H278' marker-end='url(#a)'/><path d='M380 148V178' marker-end='url(#a)'/><path d='M224 224H278' marker-end='url(#a)'/><path d='M480 224H534' marker-end='url(#a)'/><path d='M380 268V338' marker-end='url(#a)'/><path d='M480 376H534' marker-end='url(#a)'/></g><rect x='24' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='84' font-weight='600' fill='#0f172a'>City data (nightly)</text><text x='36' y='100' font-size='11.5' fill='#5b6478'>City of Toronto 3D Massing</text><text x='36' y='116' font-size='11.5' fill='#5b6478'>Overture, OpenStreetMap</text><text x='36' y='132' font-size='11.5' fill='#5b6478'>Terrain and roads</text><rect x='24' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='204' font-weight='600' fill='#0f172a'>Live feeds</text><text x='36' y='220' font-size='11.5' fill='#5b6478'>TTC, aircraft, ships</text><text x='36' y='236' font-size='11.5' fill='#5b6478'>Bike Share, weather, lake</text><text x='36' y='252' font-size='11.5' fill='#5b6478'>City road restrictions</text><rect x='280' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='84' font-weight='600' fill='#0f172a'>Data bake</text><text x='292' y='100' font-size='11.5' fill='#5b6478'>GitHub Actions + Python</text><text x='292' y='116' font-size='11.5' fill='#5b6478'>City tiles</text><text x='292' y='132' font-size='11.5' fill='#5b6478'>Exposure grid, 50 m cells</text><rect x='280' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='204' font-weight='600' fill='#0f172a'>Node server</text><text x='292' y='220' font-size='11.5' fill='#5b6478'>Feed adapters</text><text x='292' y='236' font-size='11.5' fill='#5b6478'>Alerts and road rules</text><text x='292' y='252' font-size='11.5' fill='#5b6478'>Serves tiles and the app</text><rect x='536' y='52' width='200' height='260' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='76' font-weight='600' fill='#0f172a'>Browser (Three.js)</text><rect x='552' y='88' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='112' font-weight='600' fill='#0f172a'>3D city engine</text><text x='564' y='128' font-size='11.5' fill='#5b6478'>buildings, roads, cars</text><rect x='552' y='156' width='168' height='72' rx='8' fill='#2f69ff' fill-opacity='0.1' stroke='#2f69ff' stroke-width='2'/><text x='564' y='180' font-weight='600' fill='#0f172a'>Scenario models</text><text x='564' y='196' font-size='11.5' fill='#5b6478'>physics per hazard</text><text x='564' y='212' font-size='11.5' fill='#5b6478'>62 automated tests</text><rect x='552' y='240' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='264' font-weight='600' fill='#0f172a'>Side panel</text><text x='564' y='280' font-size='11.5' fill='#5b6478'>risk, hazards, compare</text><rect x='280' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='364' font-weight='600' fill='#0f172a'>Mac + tunnel</text><text x='292' y='380' font-size='11.5' fill='#5b6478'>runs the live server</text><text x='292' y='396' font-size='11.5' fill='#5b6478'>cloud VM next</text><rect x='536' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='364' font-weight='600' fill='#0f172a'>GitHub Pages</text><text x='548' y='380' font-size='11.5' fill='#5b6478'>fixed public link</text><text x='548' y='396' font-size='11.5' fill='#5b6478'>embeds the live app</text></svg></figure>
+<figure class='wide'><svg class='arch' viewBox='0 0 760 436' role='img' aria-label='Architecture: open data and live feeds flow through a bake and a server into the browser, where the physics runs' font-size='13' font-family='Inter, system-ui, sans-serif'><defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='#a7b0c0'/></marker></defs><text x='24' y='30' font-size='15' font-weight='600' fill='#0f172a'>Data flows in; the physics runs in the browser</text><g fill='none' stroke='#a7b0c0' stroke-width='1.25'><path d='M224 104H278' marker-end='url(#a)'/><path d='M380 148V178' marker-end='url(#a)'/><path d='M224 224H278' marker-end='url(#a)'/><path d='M480 224H534' marker-end='url(#a)'/><path d='M380 268V338' marker-end='url(#a)'/><path d='M480 376H534' marker-end='url(#a)'/></g><rect x='24' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='84' font-weight='600' fill='#0f172a'>City data (nightly)</text><text x='36' y='100' font-size='11.5' fill='#5b6478'>City of Toronto 3D Massing</text><text x='36' y='116' font-size='11.5' fill='#5b6478'>Overture, OpenStreetMap</text><text x='36' y='132' font-size='11.5' fill='#5b6478'>Terrain and roads</text><rect x='24' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='36' y='204' font-weight='600' fill='#0f172a'>Live feeds</text><text x='36' y='220' font-size='11.5' fill='#5b6478'>TTC, aircraft, ships</text><text x='36' y='236' font-size='11.5' fill='#5b6478'>Bike Share, weather, lake</text><text x='36' y='252' font-size='11.5' fill='#5b6478'>City road restrictions</text><rect x='280' y='60' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='84' font-weight='600' fill='#0f172a'>Data bake</text><text x='292' y='100' font-size='11.5' fill='#5b6478'>GitHub Actions + Python</text><text x='292' y='116' font-size='11.5' fill='#5b6478'>City tiles</text><text x='292' y='132' font-size='11.5' fill='#5b6478'>Exposure grid, 50 m cells</text><rect x='280' y='180' width='200' height='88' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='204' font-weight='600' fill='#0f172a'>Node server</text><text x='292' y='220' font-size='11.5' fill='#5b6478'>Feed adapters</text><text x='292' y='236' font-size='11.5' fill='#5b6478'>Alerts and road rules</text><text x='292' y='252' font-size='11.5' fill='#5b6478'>Serves tiles and the app</text><rect x='536' y='52' width='200' height='260' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='76' font-weight='600' fill='#0f172a'>Browser (Three.js)</text><rect x='552' y='88' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='112' font-weight='600' fill='#0f172a'>3D city engine</text><text x='564' y='128' font-size='11.5' fill='#5b6478'>buildings, roads, cars</text><rect x='552' y='156' width='168' height='72' rx='8' fill='#2f69ff' fill-opacity='0.1' stroke='#2f69ff' stroke-width='2'/><text x='564' y='180' font-weight='600' fill='#0f172a'>Scenario models</text><text x='564' y='196' font-size='11.5' fill='#5b6478'>physics per hazard</text><text x='564' y='212' font-size='11.5' fill='#5b6478'>62 automated tests</text><rect x='552' y='240' width='168' height='56' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='564' y='264' font-weight='600' fill='#0f172a'>Side panel</text><text x='564' y='280' font-size='11.5' fill='#5b6478'>risk, hazards, compare</text><rect x='280' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='292' y='364' font-weight='600' fill='#0f172a'>Mac + tunnel</text><text x='292' y='380' font-size='11.5' fill='#5b6478'>runs the local server</text><text x='292' y='396' font-size='11.5' fill='#5b6478'>cloud VM next</text><rect x='536' y='340' width='200' height='72' rx='8' fill='none' fill-opacity='1' stroke='#a7b0c0' stroke-width='1.25'/><text x='548' y='364' font-weight='600' fill='#0f172a'>GitHub Pages</text><text x='548' y='380' font-size='11.5' fill='#5b6478'>case study and video</text><text x='548' y='396' font-size='11.5' fill='#5b6478'>live demo on request</text></svg></figure>
 <p>The bake merges the City of Toronto 3D Massing with Overture Maps and OpenStreetMap and builds a 50 m exposure grid of floor area and people; the scenario models read that grid in the browser.</p>
 <h2>OpenUSD and Blender</h2>
 <p>The same baked city is exported to OpenUSD every night, so the twin is not locked into the web viewer: it opens in Blender, NVIDIA Omniverse or usdview.</p>
@@ -192,6 +209,18 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <td>Vertex colours (<code>displayColor</code>) carry surface and facade types</td>
 </tr>
 <tr>
+<td>Geometry and looks</td>
+<td><code>UsdGeom.Mesh</code> prims per tile; <code>UsdShade</code> materials with <code>UsdPreviewSurface</code> (colour, roughness, metallic, opacity)</td>
+</tr>
+<tr>
+<td>Model hierarchy</td>
+<td>The root prim is a model of kind <code>assembly</code>; tiles sit in scopes under it, so tools can load or hide them as units</td>
+</tr>
+<tr>
+<td>Formats</td>
+<td>Human-readable <code>.usda</code> for the root, binary crate <code>.usdc</code> for the heavy layers</td>
+</tr>
+<tr>
 <td>Releases</td>
 <td>Two downloads: downtown (2.5 km around King &amp; Bay) and the full city</td>
 </tr>
@@ -201,6 +230,7 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 </tr>
 </tbody>
 </table></div>
+<figure><img src='img/hero.jpg' alt='Downtown Toronto at golden hour, rendered in Blender Cycles from the OpenUSD export' loading='lazy'><figcaption>Downtown Toronto at golden hour: the OpenUSD stage imported into Blender and rendered in Cycles with a physical sky and a low sun.</figcaption></figure>
 <p>Why it matters: OpenUSD's layered composition lets each data source stay independent, the same idea a production digital twin uses to merge city, utility and sensor data.</p>
 <h2>Physics behind each scenario</h2>
 <p>Every effect on screen comes from a published engineering method; where a number had to be assumed, the panel says so.</p>
@@ -279,6 +309,21 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <td>6 elevators at 22 km/h, 1,776 steps at SFPE stair flow</td>
 </tr>
 <tr>
+<td>Niagara Falls</td>
+<td>Curtains and mist</td>
+<td>Ballistic throw from each crest (x = v₀t, y = −gt²/2, about 3.5 s for the 57 m Horseshoe drop); foam advected along a flow map; spray plume buoyed and carried on the live wind</td>
+</tr>
+<tr>
+<td>Niagara Falls</td>
+<td>River levels</td>
+<td>Upper river, rapids, crest, gorge pool, Whirlpool Rapids and Whirlpool rebuilt to their own levels from the mapped crests, rims and river centreline</td>
+</tr>
+<tr>
+<td>Fireworks</td>
+<td>Shells and stars</td>
+<td>Muzzle velocity √(2gH) to burst at apogee; stars slowed by quadratic air drag relative to the wind; willows, rings, crossettes and a finale</td>
+</tr>
+<tr>
 <td>Demolition</td>
 <td>Collapse and dust</td>
 <td>Upper floors crushing the ones below; rubble by bulking factor; dust surge then a wind-carried puff</td>
@@ -328,7 +373,7 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <ul>
 <li>62 unit tests pass, covering hydrology, vehicle buoyancy, braking, crowd flow, fire growth, sprinkler activation, glass fall, evacuation and collapse.</li>
 <li>Calibration fixes from testing: people counts cut from 6.6M residents to realistic figures; a flood showing 141 buildings wet before any rain fixed by subtracting normal river and lake water.</li>
-<li>Every change verified in a real browser on the live link before sign-off.</li>
+<li>Every change verified in a real browser before sign-off.</li>
 </ul>
 <h2>Trade-offs, responsible scope and limits</h2>
 <p>The twin is a screening and communication tool, not a regulatory model, and it says so on screen.</p>
@@ -336,13 +381,13 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <li><strong>Response, not attack:</strong> for attack-style requests the model covers fire, smoke, evacuation, cordons and hospitals, never how a weapon or impact would damage a real structure. The demolition uses a fictional building.</li>
 <li><strong>Stated assumptions:</strong> elevator car capacity (16), fire-truck arrival (NFPA 1710 target, about 6.5 min), people at the top (1,000 to 1,400), misting effect (35 %) and others are listed in each panel.</li>
 <li><strong>Screening accuracy:</strong> flood depths are not TRCA regulatory mapping; the loan book is synthetic; hospital positions are approximate.</li>
-<li><strong>Hosting:</strong> the live twin runs on a personal Mac behind a tunnel, so it goes offline when the Mac sleeps; moving to an always-on free cloud VM is the fix.</li>
+<li><strong>Hosting:</strong> the twin runs on my local server, so the live version is shown on request; the video covers every feature. An always-on cloud VM is the next step.</li>
 <li><strong>Visual limits:</strong> smoke and dust are particle approximations of the computed plumes; the dust cloud still reads flat from above.</li>
 </ul>
 <h2>What's next and what I learned</h2>
 <p>Next comes always-on hosting, then validation against real events, so the model's numbers can be checked rather than trusted.</p>
 <ol>
-<li>Move hosting to an always-on free cloud VM so the link never depends on a laptop.</li>
+<li>Move hosting to an always-on cloud VM so the demo no longer needs my local server.</li>
 <li>Check flood depths against TRCA flood mapping and the 2013 storm's reported flooding.</li>
 <li>Add the disaster scenarios to the OpenUSD export (flood water, cordons, smoke) as time-sampled layers for Omniverse.</li>
 <li>Add a mobile layout check and a guided tour for first-time visitors.</li>
@@ -353,5 +398,5 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <li>A before-and-after comparison is what makes a response plan land with users.</li>
 <li>Testing in a real browser caught issues the unit tests missed, such as a deploy built before the code was pulled and a timeline label that contradicted the slider.</li>
 </ul></main>
-<footer>© 2026 Vikram Seenivasan · Personal project with public data and a synthetic loan book</footer>
+<footer>© 2026 Vikram Seenivasan · Personal project with public data and a synthetic loan book · <a href="mailto:vikramkumar.seenivasan@gmail.com?subject=Digital%20Twin%20live%20demo">Request a live demo</a></footer>
 </body></html>
