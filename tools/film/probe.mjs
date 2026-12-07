@@ -1,6 +1,6 @@
 // quick check: how many frames per second the screencast delivers from a GPU-backed headless Chrome
 import { chromium } from 'playwright';
-const b = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader=false'] });
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader=false'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 await p.goto('http://localhost:8787/?film#24900,62700,2400,140,32'); await p.waitForTimeout(12000);
 const s = await p.context().newCDPSession(p); let n = 0;
