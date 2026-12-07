@@ -96,7 +96,7 @@ await E(() => { window.orbit({ x: 25150, z: 58750, dist: 1500, az: 180, tilt: 32
 // 10 — night: illumination and fireworks
 await E(() => { window.__twin.clock.setLight(21.97); window.fly({ x: 24960, z: 62820, dist: 1150, az: 150, tilt: 12 }, 3); window.cap('10 p.m. — illumination and fireworks', 'Shells fired to burst at their apogee, stars slowing under air drag and drifting on the wind; the falls lit in changing colours.', true); });
 await W(3); await E(() => window.__twin.fireworks.start()); await W(20);
-await E(() => { window.cap(null); window.__twin.clock.setLight(null); }); await W(1);
+await E(() => { window.cap(null); window.__twin.fireworks.stop(); window.__twin.clock.setLight(null); }); await W(1);
 
 // 11 — OpenUSD & Blender
 await E(() => window.card(`<div class="k">OpenUSD &amp; Blender</div><div class="row">${window.__render ? `<img src="${window.__render}">` : ''}<div><pre>toronto.usda   root stage · Y-up · metres

@@ -32,10 +32,10 @@ export class App {
     // One side panel, like Google Maps: search on top, the city's title and weather, tool tabs, then whatever is open —
     // the activity feed, a tool (layers, places, risk, disasters…) or the details of something picked on the map.
     const tab = (id: string, icon: string, label: string, key: string, fn?: () => void) => h('button', { class: 'ib tab', id: 'b-' + id, title: `${label}  ${key}`, 'aria-label': label, onclick: fn ?? (() => { const had = !!this.sel; this.select(null); if (had && this.open === id) return; this.toggle(id); }) }, svg(icon), h('span', {}, label));
-    const side = h('div', { class: 'side', role: 'complementary', 'aria-label': 'Living Toronto' },
+    const side = h('div', { class: 'side', role: 'complementary', 'aria-label': 'Digital Twin' },
       h('div', { class: 'side-top' }, h('button', { class: 'sbox', 'aria-label': 'Search', onclick: () => this.toggle('search') }, svg(I.search), h('span', {}, 'Search Toronto & Niagara'), h('kbd', {}, '/')),
         btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
-      h('header', { class: 'mast' }, h('h1', {}, 'Living Toronto'), h('p', { class: 'mast-k' }, 'Climate risk & disaster digital twin'), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
+      h('header', { class: 'mast' }, h('h1', {}, 'Digital Twin'), h('p', { class: 'mast-k' }, 'Toronto & Niagara Falls · climate risk & disasters'), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
       h('nav', { class: 'side-tabs', 'aria-label': 'Tools' },
         ...([tab('risk', 'M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11zM9 14.500h6', 'Climate risk', 'R'), tab('scen', 'M12 3 2 20h20L12 3zM12 9v5M12 16.500v.5', 'Disasters', 'E'), h('i', { class: 'tab-sep', 'aria-hidden': 'true' })]),
         tab('explore', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z', 'Live city', 'Esc', () => { this.close(); this.select(null); }),

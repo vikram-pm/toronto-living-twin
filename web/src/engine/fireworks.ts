@@ -35,6 +35,8 @@ export class Fireworks {
   get running() { return this.t >= 0; }
   /** start the five-minute show now */
   start() { this.t = 0; this.next = 0; }
+  /** end the show and clear the sky */
+  stop() { this.t = -1; this.ps.length = 0; }
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   private add(p: Partial<P> & { x: number; y: number; z: number }) { if (this.ps.length >= this.cap) return; this.ps.push({ vx: 0, vy: 0, vz: 0, age: 0, life: 2, r: 1, g: 1, b: 1, s: 2, k: 0.06, trail: 0, split: 0, strobe: false, shell: null, ...p }); }
 
