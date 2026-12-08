@@ -1,0 +1,53 @@
+# The live demo on GitHub Pages: https://vikram-pm.github.io/toronto-living-twin/
+# No server and no Mac: the app is built static, the baked city ships beside it, and the live layers come from a
+# snapshot. Every 30 minutes this job runs the data collectors for two minutes, saves what they gathered, and redeploys.
+name: Live demo on GitHub Pages
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '7,37 * * * *' }]
+  push:
+    branches: [main]
+    paths: ['web/**', 'shared/**', 'server/**', 'deploy/city*.env', '.github/workflows/pages-live.yml']
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages-live, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v4
+        with: { path: release, key: "city-${{ hashFiles('deploy/city*.env') }}" }
+      - name: Install the baked city
+        run: sh tools/get-city.sh
+      - name: Collect live data
+        run: |
+          NODE_ENV=production nohup npx tsx server/src/main.ts > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:8787/api/health >/dev/null && break; sleep 1; done
+          sleep 110
+          mkdir -p live
+          curl -sf --compressed localhost:8787/api/snapshot -o live/snapshot.json
+          curl -sf --compressed localhost:8787/api/sources -o live/sources.json
+          ls -la live; tail -5 server.log
+      - name: Build the static app
+        run: VITE_STATIC=1 npx vite build --config web/vite.config.ts --base=/toronto-living-twin/
+      - name: Assemble the site
+        run: |
+          cp -r web/public/city web/public/city-niagara dist/
+          mkdir -p dist/live && cp live/* dist/live/
+          sed -i 's#%PUBLIC_URL%#https://vikram-pm.github.io/toronto-living-twin#g' dist/index.html
+          # keep the case study, which lives on the gh-pages branch
+          git fetch -q --depth 1 origin gh-pages && mkdir -p ghp && git --work-tree=ghp checkout origin/gh-pages -- . && cp -r ghp/case-study dist/
+          touch dist/.nojekyll; du -sh dist
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

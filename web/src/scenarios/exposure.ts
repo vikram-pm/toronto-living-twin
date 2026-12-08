@@ -1,4 +1,5 @@
 import { CITY } from '../area.ts';
+import { cityFetch } from '../net.ts';
 /** Citywide exposure grid baked with the city (tools/bake/bake.py → exposure_grid): per 50 m square, what stands there.
  *  Lets every scenario count buildings, floor area and people without loading building tiles. */
 export interface Exposure { x0: number; n0: number; cell: number; w: number; h: number; buildings: Float32Array; floor: Float32Array; resFloor: Float32Array; flatRoofs: Float32Array; tall: Float32Array; footprint: Float32Array }
@@ -7,7 +8,7 @@ let pending: Promise<Exposure | null> | null = null;
 export function loadExposure(version: string): Promise<Exposure | null> {
   return (pending ??= (async () => {
     try {
-      const m = await (await fetch(CITY + '/exposure.json?v=' + version)).json(), b = await (await fetch(CITY + '/exposure.bin?v=' + version)).arrayBuffer(), n = m.w * m.h;
+      const m = await (await cityFetch(CITY + '/exposure.json?v=' + version)).json(), b = await (await cityFetch(CITY + '/exposure.bin?v=' + version)).arrayBuffer(), n = m.w * m.h;
       const plane = (i: number) => new Float32Array(b, i * n * 4, n);
       return { x0: m.x0, n0: m.n0, cell: m.cell, w: m.w, h: m.h, buildings: plane(0), floor: plane(1), resFloor: plane(2), flatRoofs: plane(3), tall: plane(4), footprint: m.planes.length > 5 ? plane(5) : plane(1) };
     } catch { pending = null; return null; }

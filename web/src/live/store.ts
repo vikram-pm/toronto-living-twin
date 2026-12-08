@@ -1,4 +1,5 @@
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
+import { STATIC, url } from '../net.ts';
 
 type Fn = () => void;
 /** Client mirror of the server's state, kept in step over Server-Sent Events. */
@@ -8,7 +9,10 @@ export class Live {
   onEntity: ((e: Entity, fresh: boolean) => void)[] = []; onDrop: ((id: string) => void)[] = []; onStatic: Fn[] = []; onEvents: ((added: CityEvent[], snapshot: boolean) => void)[] = []; onEnv: ((k: string) => void)[] = []; onObs: Fn[] = []; onState: Fn[] = []; onReset: Fn[] = [];
   now() { return Date.now() + this.skew; }
   get<T = any>(k: string): T | undefined { return this.env.get(k)?.value as T; }
+  /** Static hosting: when the published snapshot was taken (0 = streaming live from a server). */
+  snapAt = 0;
   start() {
+    if (STATIC) { const pull = async () => { try { const r = await fetch(url('/live/snapshot.json'), { cache: 'no-cache' }); if (!r.ok) throw new Error(String(r.status)); const d = await r.json(); this.snapAt = d.now; d.now = Date.now(); this.snapshot(d); this.state(true); } catch { this.state(false); } }; void pull(); setInterval(pull, 300000); return; }
     this.es?.close(); const es = (this.es = new EventSource('/api/stream')); this.lastMsg = Date.now();
     es.addEventListener('s', (m) => { this.wait = 1000; this.snapshot(JSON.parse((m as MessageEvent).data)); this.state(true); });
     es.addEventListener('d', (m) => { this.lastMsg = Date.now(); this.delta(JSON.parse((m as MessageEvent).data), false); });

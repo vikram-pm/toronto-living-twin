@@ -8,6 +8,7 @@ import { roadRuns, type RoadTile } from './roads.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { AREAS } from '../area.ts';
 import { makeWarp, deckAt, DECKS, type Warp } from './falls-terrain.ts';
+import { cityFetch, url as appUrl } from '../net.ts';
 
 export interface CityMeta {
   lat0: number; lon0: number; tile: number; cell: number; gx0: number; gn0: number; gw: number; gh: number; built: string; v?: string;
@@ -52,11 +53,11 @@ export class City {
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private decode(url: string): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(appUrl(url), location.href).href }); });
   }
   private async loadSrc(base: string) {
-    const meta: CityMeta = await (await fetch(base + '/meta.json', { cache: 'no-cache' })).json(), version = meta.v ?? meta.built, m = meta;
-    const h = decodeHeight(await (await fetch(base + '/height.bin?v=' + version)).arrayBuffer(), m.gw, m.gh), height = new Float32Array(h.length), tex16 = new Uint16Array(m.gw * m.gh);
+    const meta: CityMeta = await (await cityFetch(base + '/meta.json', { cache: 'no-cache' })).json(), version = meta.v ?? meta.built, m = meta;
+    const h = decodeHeight(await (await cityFetch(base + '/height.bin?v=' + version)).arrayBuffer(), m.gw, m.gh), height = new Float32Array(h.length), tex16 = new Uint16Array(m.gw * m.gh);
     for (let r = 0; r < m.gh; r++) for (let c = 0; c < m.gw; c++) height[r * m.gw + c] = h[r * m.gw + c] / 16;
     let warp: Warp | null = null;
     if (/niagara/.test(base)) { // the falls: the bake levels the river through them, so rebuild the step from the mapped crests and rims
@@ -69,7 +70,7 @@ export class City {
     const tex = new THREE.DataTexture(tex16, m.gw, m.gh, THREE.RedFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
     const z0 = -(m.gn0 + (m.gh - 1) * m.cell), box: [number, number, number, number] = [m.gx0 - m.cell / 2, z0 - m.cell / 2, m.gw * m.cell, m.gh * m.cell];
     let shoreF = null; try {
-      const b = await (await fetch(base + '/shore.bin?v=' + version)).arrayBuffer(), [x, z, w, hh, nw, nh] = new Float32Array(b, 0, 6);
+      const b = await (await cityFetch(base + '/shore.bin?v=' + version)).arrayBuffer(), [x, z, w, hh, nw, nh] = new Float32Array(b, 0, 6);
       const st = new THREE.DataTexture(new Uint8Array(b, 24), nw, nh, THREE.RedFormat); st.minFilter = st.magFilter = THREE.LinearFilter; st.wrapS = st.wrapT = THREE.ClampToEdgeWrapping; st.needsUpdate = true;
       shoreF = { data: new Uint8Array(b, 24), box: [x, z, w, hh, nw, nh], tex: st };
     } catch { /* sea still renders, without depth tint */ }
