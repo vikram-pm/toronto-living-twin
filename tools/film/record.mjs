@@ -63,11 +63,11 @@ await E(() => { window.side(true); window.orbit({ x: 90, z: 380, dist: 1300, az:
 await E(() => window.cap('Live, right now', 'TTC, GO trains, ferries and flights move from real-time feeds; street traffic is simulated. Weather and lake level are live.')); await W(11);
 
 // 3 — climate risk
-await tab('Climate risk'); await click('2019 record lake');
+await tab('Flood risk'); await click('2019 record lake');
 await E(() => { window.orbit({ x: -300, z: 1300, dist: 3400, az: 345, tilt: 30 }, 12, 20); window.cap('Climate risk on a loan book', 'Lake Ontario at its 2019 record with wind set-up: which properties flood and how much of a sample mortgage book is exposed.'); }); await W(11);
 
 // 4 — flood
-await tab('Disasters'); await click('Flood'); await click('Hurricane Hazel');
+await tab('Disaster drill'); await click('Flood'); await click('Hurricane Hazel');
 await E(() => { window.orbit({ x: 2600, z: 300, dist: 3400, az: 300, tilt: 32 }, 16, 25); window.cap('Flood: Hurricane Hazel, 1954', 'Runoff by SCS curve number, sewers draining 20 mm/h, water pooling in the terrain; river peaks by the rational method and Manning’s equation. Toggle a response plan and compare.'); });
 await W(1.5); await p.locator('.sc-play').first().click().catch(() => {}); await W(13);
 

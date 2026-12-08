@@ -126,7 +126,7 @@ export class ClimateRisk {
     const input = h('input', { type: 'search', placeholder: 'Ask: which loans sit in flood-exposed buildings?', value: this.query, 'aria-label': 'Ask the portfolio', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') this.ask((e.target as HTMLInputElement).value); } });
     const live = this.lakeNow();
     d.replaceChildren(...([
-      h('div', { class: 'dh' }, h('h2', {}, 'Climate risk'), h('button', { onclick: () => { this.on = !this.on; this.render(d); } }, this.on ? 'Hide on map' : 'Show on map')),
+      h('div', { class: 'dh' }, h('h2', {}, 'Which loans would flood?'), h('button', { onclick: () => { this.on = !this.on; this.render(d); } }, this.on ? 'Hide on map' : 'Show on map')),
       h('p', { class: 'quiet' }, `Sample mortgage book · ${LOANS.length} properties · ${money(book)}`),
       h('div', { class: 'chips rk-sc', role: 'group', 'aria-label': 'Flood scenario' }, ...SCENARIOS.map((x) => h('button', { class: x.id === this.scenario ? 'on' : '', 'aria-pressed': String(x.id === this.scenario), onclick: () => this.setScenario(x.id) }, x.name))),
       h('p', { class: 'rk-blurb' }, s.blurb, s.lake == null && live != null ? ` Now ${live >= 0 ? '+' : ''}${live.toFixed(2)} m vs. the long-term mean.` : ` Water at +${lake.toFixed(2)} m.`),

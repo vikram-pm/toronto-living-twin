@@ -175,3 +175,7 @@ body:not(.side-closed) .card,body:not(.side-closed) .tbar{left:calc(50% + 192px)
   .mapctl{display:none}
   body:not(.side-closed) .card,body:not(.side-closed) .tbar{left:50%}
 }
+
+/* mode explainer under the segmented control */
+.mode-d{margin:8px 20px 2px;font-size:12.5px;line-height:1.45;color:var(--dim)}.mode-d b{font-weight:600;color:var(--acc)}
+.side:has(.panel:not([hidden])) .mode-d{display:none}
