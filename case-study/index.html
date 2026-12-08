@@ -32,7 +32,7 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <h1>Digital Twin</h1>
 <p class="lead">A live 3D digital twin of Toronto and Niagara Falls where floods, snowstorms, outages, a CN Tower fire and the falls themselves follow real physics, and every response plan can be switched on and compared.</p>
 <div class="by">Vikram Seenivasan · Personal project · December 2026</div></header>
-<div class="hero"><video controls playsinline preload="metadata" poster="img/poster.jpg?v=20261207" src="digital-twin-demo.mp4?v=20261207" id="demo"></video><p>End-to-end demo (4 minutes): Toronto live, climate risk, every disaster scenario, Niagara Falls, the night fireworks, and the OpenUSD and Blender pipeline.</p><div class="demo"><b>Live demo on request.</b> The twin runs on my local server, so I show it live on a call. <a href="mailto:vikramkumar.seenivasan@gmail.com?subject=Digital%20Twin%20live%20demo">Request a live demo</a></div></div>
+<div class="hero"><video controls playsinline preload="metadata" poster="img/poster.jpg?v=20261207" src="digital-twin-demo.mp4?v=20261207" id="demo"></video><p>End-to-end demo (4 minutes): Toronto live, the Flood risk mode, every Disaster drill, Niagara Falls, the night fireworks, and the OpenUSD and Blender pipeline.</p><div class="demo"><b>Live demo on request.</b> The twin runs on my local server, so I show it live on a call. <a href="mailto:vikramkumar.seenivasan@gmail.com?subject=Digital%20Twin%20live%20demo">Request a live demo</a></div></div>
 <main><h2>At a glance</h2>
 <p>I owned this product end to end as its product manager: I found the problem, defined who it serves, wrote the scope, made the trade-offs, directed the build with an AI coding partner, and shipped it with a demo and this case study.</p>
 <div class="tw"><table>
@@ -43,7 +43,7 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <tr><td>Users</td><td>Bank credit-risk analysts, city emergency planners, residents and media</td></tr>
 <tr><td>Core value</td><td>See what a hazard does to people, property and loans, and how much a response plan changes it, in one view</td></tr>
 <tr><td>Constraints</td><td>Personal project, public data only, synthetic loan book, no paid APIs, near-zero serving cost</td></tr>
-<tr><td>Shipped</td><td>Climate risk on a loan book; flood, snowstorm, outage, evacuation, CN Tower fire and demolition scenarios with response plans; a Niagara Falls area; OpenUSD export</td></tr>
+<tr><td>Shipped</td><td>Flood risk on a loan book; Disaster drills for flood, snowstorm, outage, evacuation, CN Tower fire and demolition with response plans; a Niagara Falls area; OpenUSD export</td></tr>
 <tr><td>Demo</td><td>Video on this page; live demo on request (runs on a local server)</td></tr>
 </tbody>
 </table></div>
@@ -124,7 +124,12 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <tr>
 <td>Layout</td>
 <td>Floating panels, separate risk panel</td>
-<td>One Google Maps-style side panel, Climate risk and Disasters first</td>
+<td>One floating side panel; three modes named for the task and who it serves: Flood risk (lenders), Disaster drill (emergency planners), Live city</td>
+</tr>
+<tr>
+<td>Usability</td>
+<td>Category names (Climate risk, Disasters), icon-only tools</td>
+<td>NN/g heuristic review: plain task names with a who-it's-for line, question headings, labelled toolbar, zoom/compass/home controls, AA contrast</td>
 </tr>
 <tr>
 <td>Hazard depth</td>
@@ -164,7 +169,7 @@ li{margin:6px 0}footer{text-align:center;color:var(--dim);font-size:13px;padding
 <h2>Solution: what shipped</h2>
 <p>One side panel drives the whole city: pick a hazard, scrub its timeline, switch on a response plan, and the 3D scene, traffic and numbers change together.</p>
 <ul>
-<li><strong>Climate risk:</strong> the sample mortgage book coloured by flood exposure, with today, a 2019-record lake and a 100-year storm; dollar exposure by river and waterfront, and a plain-language question box over the book.</li>
+<li><strong>Flood risk (for lenders):</strong> the sample mortgage book coloured by flood exposure, with today, a 2019-record lake and a 100-year storm; dollar exposure by river and waterfront, and a plain-language question box over the book.</li>
 <li><strong>Flood:</strong> Hurricane Hazel (1954), the July 8, 2013 storm and record lake plus storm. Water rises and flows on the terrain, coloured by danger to people; cars stall, slide or float; road closures feed the live traffic.</li>
 <li><strong>Snowstorm:</strong> the 1999 blizzard and others. Snow depth by road class, roof load against the building code, and an animated braking test at 50 km/h on dry road against the storm's surface.</li>
 <li><strong>Power and emergency:</strong> the 2003 blackout and a west-end transformer fire, with dark signals slowing traffic; plus evacuating any area, with walkers queueing at each exit.</li>
