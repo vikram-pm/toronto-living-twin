@@ -64,11 +64,11 @@ await E(() => window.cap('Live, right now', 'TTC, GO trains, ferries and flights
 
 // 3 — climate risk
 await tab('Flood risk'); await click('2019 record lake');
-await E(() => { window.orbit({ x: -300, z: 1300, dist: 3400, az: 345, tilt: 30 }, 12, 20); window.cap('Climate risk on a loan book', 'Lake Ontario at its 2019 record with wind set-up: which properties flood and how much of a sample mortgage book is exposed.'); }); await W(11);
+await E(() => { window.orbit({ x: -300, z: 1300, dist: 3400, az: 345, tilt: 30 }, 12, 20); window.cap('Flood risk · which loans would flood?', 'For lenders: Lake Ontario at its 2019 record with wind set-up, the mortgaged buildings in the water and the dollars exposed.'); }); await W(11);
 
 // 4 — flood
 await tab('Disaster drill'); await click('Flood'); await click('Hurricane Hazel');
-await E(() => { window.orbit({ x: 2600, z: 300, dist: 3400, az: 300, tilt: 32 }, 16, 25); window.cap('Flood: Hurricane Hazel, 1954', 'Runoff by SCS curve number, sewers draining 20 mm/h, water pooling in the terrain; river peaks by the rational method and Manning’s equation. Toggle a response plan and compare.'); });
+await E(() => { window.orbit({ x: 2600, z: 300, dist: 3400, az: 300, tilt: 32 }, 16, 25); window.cap('Disaster drill · Hurricane Hazel, 1954', 'For emergency planners: Runoff by SCS curve number, sewers draining 20 mm/h, water pooling in the terrain; river peaks by the rational method and Manning’s equation. Toggle a response plan and compare.'); });
 await W(1.5); await p.locator('.sc-play').first().click().catch(() => {}); await W(13);
 
 // 5 — snowstorm
@@ -116,6 +116,7 @@ await E(() => window.card(`<div class="k">OpenUSD &amp; Blender</div><div class=
 await E(() => window.card(`<div class="k">Product decisions</div><ul>
 <li><b>Prioritised</b>: loan-book flood view first, then snow, outage and evacuation, then showcase scope</li>
 <li><b>Principles</b>: physics not guesses, assumptions on screen, the response is the product</li>
+<li><b>Design</b>: NN/g heuristic review: modes named for the task and who it serves, labelled tools, AA contrast</li>
 <li><b>Responsible limits</b>: response planning only, public data, a synthetic loan book</li>
 <li><b>Success measures</b>: analyst time to find exposed loans, best plan picked after one comparison</li>
 <li><b>Quality</b>: 62 automated tests and a real-browser check on every change</li>
