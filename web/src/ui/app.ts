@@ -49,12 +49,12 @@ export class App {
     const tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': 'Map tools' },
       h('div', { class: 'tgrp' }, tool('places', I.places, 'Places', 'P'), tool('layers', I.layers, 'Layers', 'L'), tool('time', I.moon, 'Time', 'T')),
       h('div', { class: 'tgrp' }, ico('ambient', I.film, 'Ambient mode  (M)', () => this.setAmbient(!this.ambient)), ico('settings', I.cog, 'Settings'), ico('about', I.info, 'About  (?)')));
-    const rig = en.rig as any, home = { ...rig.goal }, needle = svg('M12 4l3 8h-6zM12 20l-3-8h6');
+    const rig = en.rig as any, home = { ...rig.goal }, needle = h('span', { class: 'needle', 'aria-hidden': 'true' }, h('i'), h('b', {}, 'N'));
     const zoom = (k: number) => rig.flyTo({ dist: Math.min(130000, Math.max(220, rig.goal.dist * k)) }, 0.45);
     const ctl = (label: string, icon: string | Element, fn: () => void, cls = '') => h('button', { class: 'mc ' + cls, title: label, 'aria-label': label, onclick: fn }, typeof icon === 'string' ? svg(icon) : icon);
     const mapctl = h('div', { class: 'mapctl', role: 'group', 'aria-label': 'Map controls' },
       h('div', { class: 'tgrp v' }, ctl('Zoom in', 'M12 6v12M6 12h12', () => zoom(0.6)), ctl('Zoom out', 'M6 12h12', () => zoom(1 / 0.6))),
-      h('div', { class: 'tgrp v' }, ctl('Face north  (N)', needle, () => rig.flyTo({ az: 0 }, 0.8), 'compass')),
+      h('div', { class: 'tgrp v' }, ctl('Face north  (N)', needle as Element, () => rig.flyTo({ az: 0 }, 0.8), 'compass')),
       h('div', { class: 'tgrp v' }, ctl('Home view', 'M4 11l8-7 8 7M6 9.500V20h12V9.500', () => rig.flyTo({ ...home }))));
     const spin = () => { needle.style.transform = `rotate(${-(rig.pose?.az ?? 0)}deg)`; requestAnimationFrame(spin); }; spin();
     if (get('sideClosed', false)) document.body.classList.add('side-closed');
