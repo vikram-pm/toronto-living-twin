@@ -30,14 +30,14 @@ uniform vec4 uDark; void main(){ float lampsK=uLamps*(1.-uDark.w*(1.-smoothstep(
   wall=mix(vec3(dot(wall,vec3(.333))),wall,.92); wall*=.92+.18*r3;
   float up=N.y, spec=0.; vec3 alb; vec3 emit=vec3(0.); float ao=1.;
   if(up>.32){ alb=roof*(.9+.2*r3); float pitched=1.-smoothstep(.93,.985,up); alb*=.94+.1*noise(vP.xz*.07+r);
-    if(pitched>.5&&px<.5) alb*=.93+.09*step(.5,fract(vP.y*3.2));
+    if(pitched>.5) alb*=.93+.09*mix(.5,step(.5,fract(vP.y*3.2)),smoothstep(.13,.06,px));
     if(pitched<.5&&st!=0&&st!=8){ float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,alb*.72,step(.94,g)*smoothstep(3.,.8,px)); } ao=1.;
   } else {
     ${'' /* the facade tangent comes from a quantized bearing, so windows hold still however noisy the derivative normal is */}
     float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
     float win=0., lum=0., id=0.; float top=step(v,H-.5);
     if(wf>.01&&v>0.){
-      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
+      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.5,.24,max(ax,ay*.8)), lodF=smoothstep(.62,.3,ay); ${'' /* detail fades in only past ~2.5 px a cycle (Nyquist), so nothing crawls as the camera moves */}
       float wx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), wy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04)); if(st==5&&r2<.4) wx=1.; if(st==4&&r2>.6) wx=1.;
       ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
       win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,floor(th*20.)));
@@ -48,7 +48,7 @@ uniform vec4 uDark; void main(){ float lampsK=uLamps*(1.-uDark.w*(1.-smoothstep(
       bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
       ${'' /* anti-aliasing: a random pick per floor, window or block shimmers once its cell is under a pixel, so each fades to its average */}
-      float fK=smoothstep(1.3,.55,ay), bK=smoothstep(.9,.3,max(px/11.,px/(fh*3.))); float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*mix(.4,step(.45,fl)*fl,fK))*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=mix(.5,h21(ce+r*13.),lod);
+      float fK=lodF, bK=smoothstep(.45,.2,max(px/11.,px/(fh*3.))); float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*mix(.4,step(.45,fl)*fl,fK))*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=mix(.5,h21(ce+r*13.),lod);
       vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),mix(.38,step(.62,h21(vec2(ce.y*.37,r*71.))),fK)*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
       float blk0=h21(floor(vec2(u/11.,v/(fh*3.)))+r*53.), blk=mix(.5,blk0,bK), blk2=mix(.333,blk0*blk0,bK); float Lf=office?mix(min(oc*1.15,1.),step(h21(vec2(ce.y,r*191.)),oc*1.15),fK)*(.3+.6*blk):oc*(.3+1.2*blk2);
       float L=mix(mix(oc*(.25+1.3*blk2),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*lampsK*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
@@ -57,7 +57,7 @@ uniform vec4 uDark; void main(){ float lampsK=uLamps*(1.-uDark.w*(1.-smoothstep(
       if((st==1||st==3||st==9||st==5)&&v<4.&&r3>.45) emit+=vec3(1.,.78,.5)*lampsK*.3*smoothstep(.2,1.,v)*(h21(vec2(floor(u/7.),r*31.))>.45?1.:.1)*(1.-smoothstep(1.5,6.,px)*.6);
       spec=win*(.35+glass*.5);
     }
-    if(st==0&&px<.25) alb*=.95+.07*step(.5,fract(v*4.));
+    if(st==0) alb*=.95+.07*mix(.5,step(.5,fract(v*4.)),smoothstep(.1,.05,px));
     if(st==2&&v<1.4) alb*=.85; if(v>H-.7&&st!=0&&st!=8&&H>6.) alb*=1.1;
     ao=mix(.52,1.,smoothstep(-1.,9.,v)); if(glass>.5) ao=mix(ao,1.,.3);
   }
