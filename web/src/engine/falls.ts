@@ -45,7 +45,7 @@ void main(){
   vec3 green=vec3(.085,.4,.31)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
   float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); green=mix(green,sky(reflect(-V,N)),fr*(1.-white));
   ${'' /* at night the floodlights colour the white water most, the glassy green hardly at all */}
-  vec3 c=mix(green,foam,white)+uIllum*uNight*(.05+.6*white*white);
+  vec3 c=mix(green,foam,white)+uIllum*uNight*(.02+.5*white*white*(.35+1.1*n*n));
   float a=mix(.8,.96,white)*mix(1.,smoothstep(.1,.4,n),s*.3+edge*.6)*(1.-smoothstep(.7,1.,s)*.92)*ap*smoothstep(0.,10.,vE);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),a);
 }`;
@@ -224,7 +224,7 @@ export class Falls {
     if (!near) return;
     const t = this.en.time, sun = U.uSunCol.value, sky = U.uSkyCol.value; const lit = Math.min(1, (sun.x + sun.y + sun.z) / 3 * 0.3 + (sky.x + sky.y + sky.z) / 3 * 0.9 + 0.08); this.boatMat.color.setScalar(lit); const nt = U.uNight.value; this.winMat.color.setRGB(lit + nt * 5.2, lit + nt * 3.9, lit + nt * 2.4); // cabin lights at night
     // night: the falls are lit in slowly changing colours
-    const hue = (t / 40) % 1; this.illum.set(0.5 + 0.5 * Math.cos(6.283 * hue), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.67))).multiplyScalar(0.62);
+    const hue = (t / 40) % 1; this.illum.set(0.5 + 0.5 * Math.cos(6.283 * hue), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.67))).multiplyScalar(0.5);
     this.mistStep(Math.min(dt, 0.1));
     for (const b of this.boats) {
       const cyc = 420, k = ((t / cyc + b.phase) % 1), trip = k < 0.12 ? 0 : k > 0.88 ? 1 : (k - 0.12) / 0.76; // at the dock, then the round trip
