@@ -47,10 +47,11 @@ uniform vec4 uDark; void main(){ float lampsK=uLamps*(1.-uDark.w*(1.-smoothstep(
       float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
       bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
       occ*=mix(.12,1.15,smoothstep(.12,.55,fract(r*29.3))); ${'' /* some buildings are simply dark tonight */}
-      float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
-      vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),step(.62,h21(vec2(ce.y*.37,r*71.)))*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
-      float blk=h21(floor(vec2(u/11.,v/(fh*3.)))+r*53.); float Lf=office?step(h21(vec2(ce.y,r*191.)),oc*1.15)*(.3+.6*blk):oc*(.3+1.2*blk*blk);
-      float L=mix(mix(oc*(.25+1.3*blk*blk),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*lampsK*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
+      ${'' /* anti-aliasing: a random pick per floor, window or block shimmers once its cell is under a pixel, so each fades to its average */}
+      float fK=smoothstep(1.3,.55,ay), bK=smoothstep(.9,.3,max(px/11.,px/(fh*3.))); float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*mix(.4,step(.45,fl)*fl,fK))*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=mix(.5,h21(ce+r*13.),lod);
+      vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),mix(.38,step(.62,h21(vec2(ce.y*.37,r*71.))),fK)*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
+      float blk0=h21(floor(vec2(u/11.,v/(fh*3.)))+r*53.), blk=mix(.5,blk0,bK), blk2=mix(.333,blk0*blk0,bK); float Lf=office?mix(min(oc*1.15,1.),step(h21(vec2(ce.y,r*191.)),oc*1.15),fK)*(.3+.6*blk):oc*(.3+1.2*blk2);
+      float L=mix(mix(oc*(.25+1.3*blk2),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*lampsK*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
       float floorLine=smoothstep(.06,.0,abs(fract(fv)-.02))*lod; if(st==4||st==3||st==9) alb*=1.-.1*floorLine;
       ${'' /* ground-floor glow for shops */}
       if((st==1||st==3||st==9||st==5)&&v<4.&&r3>.45) emit+=vec3(1.,.78,.5)*lampsK*.3*smoothstep(.2,1.,v)*(h21(vec2(floor(u/7.),r*31.))>.45?1.:.1)*(1.-smoothstep(1.5,6.,px)*.6);
