@@ -18,7 +18,7 @@ const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } });
 await ctx.addInitScript(() => { try { localStorage.setItem('lb.met', 'true'); localStorage.setItem('lb.sideClosed', 'false'); } catch {} });
 const p = await ctx.newPage();
 await p.goto('http://localhost:8787/?film#300,300,4200,340,40');
-await p.waitForFunction(() => window.__twin, null, { timeout: 60000 }); await p.waitForTimeout(9000);
+await p.waitForFunction(() => window.__twin, null, { timeout: 60000 }); await p.evaluate(() => window.__twin.clock.setLight(15.5)); // daylight, whatever the hour of recording await p.waitForTimeout(9000);
 
 // overlay: caption bottom-left of the map, full-screen cards
 await p.evaluate(({ render }) => {
@@ -98,7 +98,7 @@ await E(() => { window.orbit({ x: 25150, z: 58750, dist: 1500, az: 180, tilt: 32
 // 10 — night: illumination and fireworks
 await E(() => { window.__twin.clock.setLight(21.97); window.fly({ x: 24960, z: 62820, dist: 1150, az: 150, tilt: 12 }, 3); window.cap('10 p.m. — illumination and fireworks', 'Shells fired to burst at their apogee, stars slowing under air drag and drifting on the wind; the falls lit in changing colours.', true); });
 await W(3); await E(() => window.__twin.fireworks.start()); await W(20);
-await E(() => { window.cap(null); window.__twin.fireworks.stop(); window.__twin.clock.setLight(null); }); await W(1);
+await E(() => { window.cap(null); window.__twin.fireworks.stop(); window.__twin.clock.setLight(15.5); }); await W(1);
 
 // 11 — OpenUSD & Blender
 await E(() => window.card(`<div class="k">OpenUSD &amp; Blender</div><div class="row">${window.__render ? `<img src="${window.__render}">` : ''}<div><pre>toronto.usda   root stage · Y-up · metres
