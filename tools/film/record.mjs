@@ -47,7 +47,7 @@ let lastT = -1; // keep at most ~31 frames a second: the film is 30 fps, so the 
 cdp.on('Page.screencastFrame', async (f) => { const t = f.metadata.timestamp; if (t - lastT >= 1 / 31) { lastT = t; writeFileSync(join(FR, String(n).padStart(6, '0') + '.jpg'), Buffer.from(f.data, 'base64')); times.push(t); n++; } try { await cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }); } catch {} });
 const W = (s) => p.waitForTimeout(s * 1000), E = (f, a) => p.evaluate(f, a);
 const click = async (name) => { try { await p.getByRole('button', { name, exact: true }).first().click({ timeout: 4000 }); } catch (e) { console.warn('no button', name); } };
-const tab = async (name) => { const t = p.locator('nav.side-tabs button', { hasText: name }).first(); try { await t.click({ timeout: 4000 }); } catch { console.warn('no tab', name); } };
+const tab = async (name) => { const t = p.locator('#ui button.ib', { hasText: name }).first(); try { await t.click({ timeout: 4000 }); } catch { console.warn('no tab', name); } };
 
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 

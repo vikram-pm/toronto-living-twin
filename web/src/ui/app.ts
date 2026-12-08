@@ -28,25 +28,38 @@ export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': 'Details' }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: 'Data sources', onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
   constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void }) {
     this.opts = new DisplayOptions(en, this.panel);
-    const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: label, 'aria-label': label, onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     // One side panel, like Google Maps: search on top, the city's title and weather, tool tabs, then whatever is open —
     // the activity feed, a tool (layers, places, risk, disasters…) or the details of something picked on the map.
     const tab = (id: string, icon: string, label: string, key: string, fn?: () => void) => h('button', { class: 'ib tab', id: 'b-' + id, title: `${label}  ${key}`, 'aria-label': label, onclick: fn ?? (() => { const had = !!this.sel; this.select(null); if (had && this.open === id) return; this.toggle(id); }) }, svg(icon), h('span', {}, label));
+    // Layout (NN/g: recognition over recall, consistency, minimalist design; Apple Maps for Mac as the reference):
+    //   side sheet  — search, identity + conditions, the three modes as one segmented control, then the open view;
+    //   map toolbar — the secondary tools, each with a visible label; map controls — zoom, compass and home view.
+    const tool = (id: string, icon: string, label: string, key: string, fn?: () => void) => h('button', { class: 'ib tb', id: 'b-' + id, title: `${label}  (${key})`, 'aria-label': label, onclick: fn ?? (() => { const had = !!this.sel; this.select(null); if (had && this.open === id) return; this.toggle(id); }) }, svg(icon), h('span', {}, label));
+    const ico = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib tb i', id: 'b-' + id, title: label, 'aria-label': label.replace(/\s+\(.*$/, ''), onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     const side = h('div', { class: 'side', role: 'complementary', 'aria-label': 'Digital Twin' },
-      h('div', { class: 'side-top' }, h('button', { class: 'sbox', 'aria-label': 'Search', onclick: () => this.toggle('search') }, svg(I.search), h('span', {}, 'Search Toronto & Niagara'), h('kbd', {}, '/')),
-        btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
-      h('header', { class: 'mast' }, h('h1', {}, 'Digital Twin'), h('p', { class: 'mast-k' }, 'Toronto & Niagara Falls · climate risk & disasters'), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
-      h('nav', { class: 'side-tabs', 'aria-label': 'Tools' },
-        ...([tab('risk', 'M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11zM9 14.500h6', 'Climate risk', 'R'), tab('scen', 'M12 3 2 20h20L12 3zM12 9v5M12 16.500v.5', 'Disasters', 'E'), h('i', { class: 'tab-sep', 'aria-hidden': 'true' })]),
-        tab('explore', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z', 'Live city', 'Esc', () => { this.close(); this.select(null); }),
-        tab('layers', I.layers, 'Layers', 'L'), tab('places', I.places, 'Places', 'P'), tab('time', I.moon, 'Time', 'T')),
+      h('div', { class: 'side-top' }, h('button', { class: 'sbox', 'aria-label': 'Search', onclick: () => this.toggle('search') }, svg(I.search), h('span', {}, 'Search Toronto & Niagara'), h('kbd', {}, '/'))),
+      h('header', { class: 'mast' }, h('h1', {}, 'Digital Twin'), h('p', { class: 'mast-k' }, 'Toronto & Niagara Falls'), h('p', { class: 'mast-c' }, this.clockEl, this.dateEl), h('p', { class: 'mast-w' }, this.wxEl)),
+      h('nav', { class: 'side-tabs seg', 'aria-label': 'Mode' },
+        tab('risk', 'M12 3c3 4 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 3-7 6-11zM9 14.500h6', 'Climate risk', 'R'), tab('scen', 'M12 3 2 20h20L12 3zM12 9v5M12 16.500v.5', 'Disasters', 'E'),
+        tab('explore', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z', 'Live city', 'Esc', () => { this.close(); this.select(null); })),
       h('div', { class: 'side-body' }, this.panel, this.drawer,
         h('section', { class: 'feedbox', 'aria-label': 'City activity' }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, 'City activity', h('i')), this.feedEl)),
       this.status,
       h('button', { class: 'side-handle', 'aria-label': 'Collapse side panel', title: 'Collapse side panel', onclick: (e: Event) => { const c = document.body.classList.toggle('side-closed'); put('sideClosed', c); (e.currentTarget as HTMLElement).setAttribute('aria-label', c ? 'Expand side panel' : 'Collapse side panel'); } }, svg('M14.500 6.500 9 12l5.500 5.500')));
+    const tools = h('div', { class: 'tools', role: 'toolbar', 'aria-label': 'Map tools' },
+      h('div', { class: 'tgrp' }, tool('places', I.places, 'Places', 'P'), tool('layers', I.layers, 'Layers', 'L'), tool('time', I.moon, 'Time', 'T')),
+      h('div', { class: 'tgrp' }, ico('ambient', I.film, 'Ambient mode  (M)', () => this.setAmbient(!this.ambient)), ico('settings', I.cog, 'Settings'), ico('about', I.info, 'About  (?)')));
+    const rig = en.rig as any, home = { ...rig.goal }, needle = svg('M12 4l3 8h-6zM12 20l-3-8h6');
+    const zoom = (k: number) => rig.flyTo({ dist: Math.min(130000, Math.max(220, rig.goal.dist * k)) }, 0.45);
+    const ctl = (label: string, icon: string | Element, fn: () => void, cls = '') => h('button', { class: 'mc ' + cls, title: label, 'aria-label': label, onclick: fn }, typeof icon === 'string' ? svg(icon) : icon);
+    const mapctl = h('div', { class: 'mapctl', role: 'group', 'aria-label': 'Map controls' },
+      h('div', { class: 'tgrp v' }, ctl('Zoom in', 'M12 6v12M6 12h12', () => zoom(0.6)), ctl('Zoom out', 'M6 12h12', () => zoom(1 / 0.6))),
+      h('div', { class: 'tgrp v' }, ctl('Face north  (N)', needle, () => rig.flyTo({ az: 0 }, 0.8), 'compass')),
+      h('div', { class: 'tgrp v' }, ctl('Home view', 'M4 11l8-7 8 7M6 9.500V20h12V9.500', () => rig.flyTo({ ...home }))));
+    const spin = () => { needle.style.transform = `rotate(${-(rig.pose?.az ?? 0)}deg)`; requestAnimationFrame(spin); }; spin();
     if (get('sideClosed', false)) document.body.classList.add('side-closed');
     setTimeout(() => { if (!this.open && !this.sel) this.toggle(get('primary', 'risk')); }, 0);   // climate risk and disasters are the point: open one
-    this.root.append(side, this.bar, this.toast);
+    this.root.append(side, tools, mapctl, this.bar, this.toast);
     this.feedEl.hidden = !this.feedOpen; live.onObs.push(() => this.renderFeed()); live.onEvents.push((a, snap) => { this.renderFeed(); if (!snap && this.notify) this.pushNotes(a); }); live.onState.push(() => this.renderStatus()); setInterval(() => { this.renderStatus(); this.renderFeed(); if (this.open === 'sources' || this.open === 'places') return; }, 15000); setInterval(() => this.renderMast(), 1000); clock.onChange.push(() => { this.renderMast(); this.renderBar(); if (this.open === 'time') this.renderTime(); }); live.onEnv.push(() => this.renderMast());
     en.rig.onFollowLost = () => this.refreshPanel(true); addEventListener('keydown', (e) => this.key(e)); let idle: any; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); if (this.ambient) idle = setTimeout(() => document.body.classList.add('idle'), 3500); }; addEventListener('pointermove', wake); addEventListener('keydown', wake); addEventListener('pointerdown', wake);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.ambient) this.setAmbient(false); }); en.rig.onUser = () => { if (this.ambient) this.cineHold = performance.now() + 25000; }; this.renderMast(); this.renderBar(); this.renderStatus();
