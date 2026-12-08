@@ -51,8 +51,10 @@ const tab = async (name) => { const t = p.locator('nav.side-tabs button', { hasT
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 
 // 1 — title over the city
-await E(() => { window.side(false); window.orbit({ x: 300, z: 300, dist: 4200, az: 330, tilt: 36 }, 14, 40); window.card(`<div class="k">Personal project · Vikram Seenivasan</div><h1>Digital Twin</h1><h2>Toronto &amp; Niagara Falls</h2><p>A live 3D city for climate risk and disaster management — open data, real feeds and real physics, in the browser.</p>`); });
-await W(5); await E(() => window.card(null)); await W(1);
+await E(() => { window.side(false); window.orbit({ x: 300, z: 300, dist: 4200, az: 330, tilt: 36 }, 14, 40); window.card(`<div class="k">Personal project · Vikram Seenivasan</div><h1>Digital Twin</h1><h2>A product manager’s case study · Toronto &amp; Niagara Falls</h2><p>A live 3D city for climate risk and disaster management — open data, real feeds and real physics, in the browser.</p>`); });
+await W(5);
+await E(() => window.card(`<div class="k">The product problem</div><h2>Risk and response live in separate silos</h2><p>Flood maps, snow plans, outage reports and loan books rarely meet, and almost none show what a response plan changes.</p><ul><li><b>Credit-risk analyst</b>: which mortgaged buildings sit in flood water, and the dollar exposure</li><li><b>Emergency planner</b>: what a storm, outage or fire does to people and roads, hour by hour</li><li><b>Residents and media</b>: a plain view of what happens and why</li><li><b>Vision</b>: see the consequences and compare responses before it happens</li><li><b>My role</b>: product manager, end to end, from discovery and scope to launch</li></ul>`)); await W(9);
+await E(() => window.card(null)); await W(1);
 await E(() => window.cap('Toronto, built from open data', 'Terrain, every building, road, rail line and shoreline — baked from OpenStreetMap, Overture Maps and elevation data into compressed 3D tiles.', true)); await W(8);
 
 // 2 — live city
@@ -109,16 +111,16 @@ await E(() => window.card(`<div class="k">OpenUSD &amp; Blender</div><div class=
   UsdShade · UsdPreviewSurface looks</pre>
 <p style="margin-top:24px">The same baked tiles export to OpenUSD: one layer per source composed by sublayers, so each can be swapped or overridden. Blender imports the stage and renders downtown at golden hour in Cycles.</p></div></div>`)); await W(12);
 
-// 12 — stack and close
-await E(() => window.card(`<div class="k">How it’s built</div><ul>
-<li><b>Three.js / WebGL2</b> with hand-written GLSL: terrain, water, facades, falls, fire, smoke, fireworks</li>
-<li><b>TypeScript + Vite</b> client; web worker tile decoding; custom tile codec</li>
-<li><b>Node server</b>: real-time transit, flights, weather and lake feeds, history playback</li>
-<li><b>Python bake</b>: OpenStreetMap, Overture, elevation and LiDAR massing → 3D tiles</li>
-<li><b>OpenUSD</b> export (layers, prims, primvars, UsdPreviewSurface) and <b>Blender</b> Cycles renders</li>
-<li><b>Physics</b>: hydrology, fire &amp; smoke, evacuation, demolition, ballistics, drag</li>
-<li><b>GitHub Actions</b> bakes, releases, Pages; Docker and Cloudflare for hosting</li>
-<li><b>Product</b>: climate-risk exposure for a loan book, response-plan comparisons</li></ul>`)); await W(12);
+// 12 — product decisions and close
+await E(() => window.card(`<div class="k">Product decisions</div><ul>
+<li><b>Prioritised</b>: loan-book flood view first, then snow, outage and evacuation, then showcase scope</li>
+<li><b>Principles</b>: physics not guesses, assumptions on screen, the response is the product</li>
+<li><b>Responsible limits</b>: response planning only, public data, a synthetic loan book</li>
+<li><b>Success measures</b>: analyst time to find exposed loans, best plan picked after one comparison</li>
+<li><b>Quality</b>: 62 automated tests and a real-browser check on every change</li>
+<li><b>Cost</b>: physics runs in the browser, near-zero cost per user</li>
+<li><b>Next</b>: always-on hosting, validation against TRCA mapping, tests with real users</li>
+<li><b>Built with</b>: Three.js, TypeScript, Node, Python, OpenUSD, Blender, directed with an AI coding partner</li></ul>`)); await W(12);
 await E(() => window.card(`<div class="k">Personal project · Vikram Seenivasan</div><h1>Digital Twin</h1><p>The live demo runs on a local server.</p><h2 style="font-size:36px;margin-top:20px">Live demo available on request</h2>`)); await W(6);
 
 await cdp.send('Page.stopScreencast'); await b.close();
