@@ -89,6 +89,8 @@ export class Landmarks {
     if (o.style === 'braced') { const low = deck - 9; k.beam(at(-half, -o.width / 2 + 1, low), at(half, -o.width / 2 + 1, low), 0.8, 1.2, o.colour); k.beam(at(-half, o.width / 2 - 1, low), at(half, o.width / 2 - 1, low), 0.8, 1.2, o.colour); k.beam(at(-half, 0, low - 0.3), at(half, 0, low - 0.3), o.width - 1, 0.5, CONC); }
     // abutments
     for (const t of [-half, half]) k.box(at(t, 0, spring - 4), 8, 10, o.ribGap + 6, CONC, Math.atan2(-ax.y, ax.x));
+    // end walls: where the deck stands above the bank it lands on, a concrete abutment closes the gap down to the ground
+    for (const sgn of [-1, 1]) { const e = at(sgn * (L / 2 - 4), 0, 0), g = h(new THREE.Vector2(e.x, e.z)); if (deck - g > 0.8) k.box(at(sgn * (L / 2 - 4), 0, (deck - 0.5 + g - 2) / 2), 8, deck - 0.5 - (g - 2), o.width + 1, CONC, Math.atan2(-ax.y, ax.x)); }
     // approach piers outside the arch
     for (const sgn of [-1, 1]) for (let t = half + 15; t < L / 2 - 6; t += 15) { const p = at(sgn * t, 0, 0), g = h(new THREE.Vector2(p.x, p.z)); if (under - g < 2) continue; for (const s of ribs) k.beam(at(sgn * t, s, g - 1), at(sgn * t, s, under), 1.6, 1.6, CONC); }
     // deck: slab, edge girders, parapets, median, lane lines, lamps

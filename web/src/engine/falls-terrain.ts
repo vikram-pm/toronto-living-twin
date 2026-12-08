@@ -75,10 +75,12 @@ export function riverAt(x: number, z: number) {
 }
 /** decks of the modelled bridges: the baked road and structure ribbons over them are lifted onto the deck (filled by landmarks.ts) */
 export const DECKS: { ax: number; az: number; bx: number; bz: number; w: number; y: number }[] = [];
-export function deckAt(x: number, z: number, margin = 3) {
-  for (const d of DECKS) { const dx = d.bx - d.ax, dz = d.bz - d.az, l = Math.hypot(dx, dz), t = ((x - d.ax) * dx + (z - d.az) * dz) / (l * l), s = Math.abs(((x - d.ax) * dz - (z - d.az) * dx) / l); if (t > -0.02 && t < 1.02 && s < d.w / 2 + margin) return d.y; }
+/** The deck under (x, z), if any: its height, its axis, and how far from the centre line. */
+export function deckHit(x: number, z: number, margin = 3) {
+  for (const d of DECKS) { const dx = d.bx - d.ax, dz = d.bz - d.az, l = Math.hypot(dx, dz), t = ((x - d.ax) * dx + (z - d.az) * dz) / (l * l), s = Math.abs(((x - d.ax) * dz - (z - d.az) * dx) / l); if (t > -0.02 && t < 1.02 && s < d.w / 2 + margin) return { y: d.y, ux: dx / l, uz: dz / l, s, w: d.w }; }
   return null;
 }
+export function deckAt(x: number, z: number, margin = 3) { return deckHit(x, z, margin)?.y ?? null; }
 export interface Warp { ground(x: number, z: number, y: number): number; water(x: number, z: number, y: number): number; any(x0: number, z0: number, x1: number, z1: number): boolean }
 /** `orig` samples the baked terrain, for the height of the land behind each rim. */
 export function makeWarp(orig: (x: number, z: number) => number): Warp {

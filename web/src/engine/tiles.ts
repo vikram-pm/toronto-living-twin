@@ -7,7 +7,7 @@ import { decodeHeight, type Sections } from './codec.ts';
 import { roadRuns, type RoadTile } from './roads.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
 import { AREAS } from '../area.ts';
-import { makeWarp, deckAt, DECKS, type Warp } from './falls-terrain.ts';
+import { makeWarp, deckAt, deckHit, DECKS, type Warp } from './falls-terrain.ts';
 import { cityFetch, url as appUrl } from '../net.ts';
 
 export interface CityMeta {
@@ -120,9 +120,13 @@ export class City {
       if (cut) s[ik] = ix instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep);
     };
     const onDeck = (xs: number[], zs: number[], m: number) => xs.some((x, k) => deckAt(x, zs[k], m) !== null);
-    if (t.kind === 'g' || t.kind === 'f') { cull('sp', 'si', (xs, zs) => onDeck(xs, zs, 8)); cull('op', 'oi', (xs, zs, ys) => onDeck(xs, zs, 3) && Math.max(...ys) - Math.min(...ys) > 2); }
+    if (t.kind === 'g' || t.kind === 'f') { cull('sp', 'si', (xs, zs) => onDeck(xs, zs, 8));
+      // roads at a deck: one running along it is the bridge's own road and rides up onto the deck; one crossing under it
+      // (River Road, the plaza lanes) stays on the ground and is hidden where the deck covers it, instead of being pulled into a ramp
+      cull('op', 'oi', (xs, zs) => { let hit = null; for (let k = 0; k < 3 && !hit; k++) hit = deckHit(xs[k], zs[k], 1); if (!hit) return false; let bx = 0, bz = 0, bl = 0; for (let k = 0; k < 3; k++) { const ex = xs[(k + 1) % 3] - xs[k], ez = zs[(k + 1) % 3] - zs[k], el = Math.hypot(ex, ez); if (el > bl) { bl = el; bx = ex / el; bz = ez / el; } } return Math.abs(bx * hit.ux + bz * hit.uz) < 0.8; }); }
     if (t.kind === 'b' || t.kind === 'm' || t.kind === 'l') cull('p', 'i', (xs, zs) => onDeck(xs, zs, 8));
-    if (t.kind === 'g' || t.kind === 'f') { each(s.bp, w.ground); each(s.op, (x, z, y) => { const d = deckAt(x, z, 8); return d !== null ? d + 0.12 : y + w.ground(x, z, orig(x, z)) - orig(x, z); }); each(s.sp, (x, z, y) => { const d = deckAt(x, z); return d !== null ? d - 1.2 : y; }); each(s.wp, w.water);
+    if (t.kind === 'g' || t.kind === 'f') { each(s.bp, w.ground); each(s.op, (x, z, y) => { const gy = y + w.ground(x, z, orig(x, z)) - orig(x, z), d = deckAt(x, z, 1); return d !== null && d > gy + 0.3 ? d + 0.12 : gy; });
+      cull('op', 'oi', (xs, zs, ys) => onDeck(xs, zs, 14) && Math.max(...ys) - Math.min(...ys) > 2.5); // any ramp left at a deck's edge each(s.sp, (x, z, y) => { const d = deckAt(x, z); return d !== null ? d - 1.2 : y; }); each(s.wp, w.water);
       // the water's own triangles that now span the drop would show as a sloping sheet behind the curtain: drop them
       if (s.wp && s.wi) { const p = s.wp as Int16Array, ix = s.wi as Uint16Array | Uint32Array, keep: number[] = []; let cut = 0; for (let i = 0; i < ix.length; i += 3) { const a = p[ix[i] * 4 + 1], b = p[ix[i + 1] * 4 + 1], c = p[ix[i + 2] * 4 + 1]; if (Math.max(a, b, c) - Math.min(a, b, c) > 6 * 16 && Math.min(a, b, c) < 40 * 16 && Math.max(a, b, c) > 74 * 16) { cut++; continue; } keep.push(ix[i], ix[i + 1], ix[i + 2]); } if (cut) s.wi = ix instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep); } }
     else if (t.kind === 't') each(s.t, (x, z, y) => { const o = orig(x, z); return y + w.ground(x, z, o) - o; });

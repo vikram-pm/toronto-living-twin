@@ -26,23 +26,27 @@ const RAPIDS: [number, number][] = [[2, 0.3], [6, 0.24], [11, 0.24], [15, 0.4], 
 const keyed = (k: [number, number][], i: number) => { for (let j = 1; j < k.length; j++) if (i <= k[j][0]) return k[j - 1][1] + (k[j][1] - k[j - 1][1]) * ((i - k[j - 1][0]) / (k[j][0] - k[j - 1][0])); return k[k.length - 1][1]; };
 
 const CURTAIN_VERT = COMMON_VERT + /* glsl */ `
-attribute vec3 nrm; attribute vec3 fall; varying vec3 vW; varying vec3 vN; varying vec3 vF;
-void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=nrm; vF=fall; gl_Position=projectionMatrix*viewMatrix*w; }`;
+attribute vec3 nrm; attribute vec3 fall; attribute float edg; varying vec3 vW; varying vec3 vN; varying vec3 vF; varying float vE;
+void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=nrm; vF=fall; vE=edg; gl_Position=projectionMatrix*viewMatrix*w; }`;
 const CURTAIN_FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying vec3 vN; varying vec3 vF; uniform vec3 uIllum;
+varying vec3 vW; varying vec3 vN; varying vec3 vF; varying float vE; uniform vec3 uIllum;
 void main(){
   float u=vF.x, drop=vF.y, s=max(vF.z,0.), ap=clamp(1.+vF.z,0.,1.), tt=sqrt(2.*max(drop,0.)/9.81);
   // pattern advected at the water's own falling speed: sampled at time-of-flight minus clock
   float ph=tt-uTime*.85;
   float n=noise(vec2(u*.031,ph*.21))*.5+noise(vec2(u*.093+.3,ph*.63))*.32+noise(vec2(u*.27+.7,ph*1.7))*.18;
-  float white=clamp(smoothstep(.05,.42,s)*(.5+.75*n)+smoothstep(.45,.95,s)*.45,0.,1.);
+  ${'' /* fine streaks, only where they are bigger than a pixel, so the sheet reads as falling water up close and never shimmers far off */}
+  float fw=fwidth(u), st=noise(vec2(u*.42+3.1,ph*2.6))*.6+noise(vec2(u*1.3+7.7,ph*5.2))*.4; n=mix(n,n*.62+st*.38,smoothstep(3.,.8,fw));
+  float edge=1.-smoothstep(2.,18.,vE); ${'' /* the sheet thins and breaks up at its ends */}
+  float white=clamp(smoothstep(.05,.42,s)*(.5+.75*n)+smoothstep(.45,.95,s)*.45+edge*.45+smoothstep(.6,1.,s)*.35,0.,1.);
   vec3 N=normalize(gl_FrontFacing?vN:-vN), V=normalize(cameraPosition-vW);
   float sh=shadowAt(vW,N)*cloudShadow(vW), wrap=max(dot(N,uSunDir),0.)*.6+.4, back=pow(max(dot(-V,uSunDir),0.),4.)*.6;
   vec3 light=uSunCol*(.18+.5*max(uSunDir.y,0.))*(wrap+back)*(.5+.5*sh)+uSkyCol*1.1;
   vec3 green=vec3(.085,.4,.31)*light*(.8+.4*n), foam=vec3(.9,.94,.95)*light;
   float fr=.03+.6*pow(1.-max(dot(N,V),0.),4.); green=mix(green,sky(reflect(-V,N)),fr*(1.-white));
-  vec3 c=mix(green,foam,white)+uIllum*(.35+.65*white)*uNight;
-  float a=mix(.82,.97,white)*mix(1.,smoothstep(.1,.4,n),s*.3)*(1.-smoothstep(.8,1.,s)*.75)*ap;
+  ${'' /* at night the floodlights colour the white water most, the glassy green hardly at all */}
+  vec3 c=mix(green,foam,white)+uIllum*uNight*(.05+.6*white*white);
+  float a=mix(.8,.96,white)*mix(1.,smoothstep(.1,.4,n),s*.3+edge*.6)*(1.-smoothstep(.7,1.,s)*.92)*ap*smoothstep(0.,10.,vE);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),a);
 }`;
 
@@ -52,7 +56,7 @@ const SOFT_FRAG = `precision highp float; varying float vA; varying vec3 vC;
   void main(){ vec2 p=gl_PointCoord-.5; float r=length(p); if(r>.5) discard; gl_FragColor=vec4(vC, vA*smoothstep(.5,.05,r)); }`;
 
 interface Drop { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; a: number }
-interface Boat { obj: THREE.Group; path: THREE.Vector2[]; len: number[]; total: number; phase: number }
+interface Boat { obj: THREE.Group; path: THREE.Vector2[]; len: number[]; total: number; phase: number; name: string; operator: string; dock: string; trip: number; along: number; speed: number; wake: THREE.ShaderMaterial }
 
 const sstep = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -62,7 +66,7 @@ export class Falls {
   /** where each curtain lands, and how much water: the mist sources */
   private sources: { x: number; z: number; y: number; nx: number; nz: number; w: number; kind: string }[] = [];
   private mist: { pts: THREE.Points; pos: Float32Array; size: Float32Array; alpha: Float32Array; col: Float32Array };
-  private drops: Drop[] = []; private acc = 0; private seed = 7; private boats: Boat[] = []; private flowTex: THREE.DataTexture | null = null; private on = false; private boatMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  private drops: Drop[] = []; private acc = 0; private seed = 7; private boats: Boat[] = []; private flowTex: THREE.DataTexture | null = null; private on = false; private boatMat = new THREE.MeshBasicMaterial({ vertexColors: true }); private winMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   constructor(private en: Engine) {
     this.group.visible = false; en.scene.add(this.group);
@@ -82,7 +86,7 @@ export class Falls {
     const pts: [number, number][] = [];
     for (let i = 0; i + 1 < raw.length; i++) { const [ax, az] = raw[i], [bx, bz] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = 0; k < n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); }
     pts.push(raw[raw.length - 1]);
-    const v0 = V0[kind], top = TOP[kind], drop = top - BOTTOM[kind], T = Math.sqrt((2 * drop) / G), R = 22, P: number[] = [], Nn: number[] = [], F: number[] = [], I: number[] = []; let u = 0;
+    const v0 = V0[kind], top = TOP[kind], drop = top - BOTTOM[kind], T = Math.sqrt((2 * drop) / G), R = 22, P: number[] = [], Nn: number[] = [], F: number[] = [], I: number[] = [], E: number[] = []; let u = 0; let U = 0; for (let i = 1; i < pts.length; i++) U += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     for (let i = 0; i < pts.length; i++) {
       const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1;
       let nx = -tz / tl, nz = tx / tl; if (!inside(GORGE, pts[i][0] + nx * 12, pts[i][1] + nz * 12)) { nx = -nx; nz = -nz; } // out over the gorge
@@ -92,12 +96,12 @@ export class Falls {
         const s = Math.max(0, r / R), t = T * Math.pow(s, 1.15), out = r < 0 ? [0, -10, -22, -38][-r] : v0 * flowK * t + s * s * 4, y = top + 0.4 - 0.5 * G * t * t;
         P.push(pts[i][0] + nx * out, y, pts[i][1] + nz * out);
         const vx = v0 * flowK, vy = -G * t, vl = Math.hypot(vx, vy) || 1; // sheet normal: perpendicular to the path, in the plane of the throw
-        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); F.push(u, top - y, r === -3 ? -1 : r < 0 ? 0 : s);
+        Nn.push((nx * -vy) / vl, vx / vl, (nz * -vy) / vl); E.push(Math.min(u, U - u)); F.push(u, top - y, r === -3 ? -1 : r < 0 ? 0 : s);
         if (r === R && i % 2 === 0) this.sources.push({ x: pts[i][0] + nx * out, z: pts[i][1] + nz * out, y: BOTTOM[kind] + 1, nx, nz, w: kind === 'horseshoe' ? flowK : 0.4, kind });
       }
       if (i) for (let r = 0; r < R + 3; r++) { const a0 = (i - 1) * (R + 4) + r, b0 = i * (R + 4) + r; I.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('fall', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('fall', new THREE.Float32BufferAttribute(F, 3)); g.setAttribute('edg', new THREE.Float32BufferAttribute(E, 1)); g.setIndex(I); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.curtain); m.renderOrder = 34; this.group.add(m);
   }
 
@@ -156,40 +160,78 @@ export class Falls {
     const m = new THREE.Mesh(g, waterMaterial('inland')); m.renderOrder = 4; this.group.add(m);
   }
   private buildBoats() {
-    const shaded = (w: number, h: number, l: number, col: number) => {
-      const g = new THREE.BoxGeometry(l, h, w).toNonIndexed(), n = g.getAttribute('normal'), c = new Float32Array(n.count * 3), base = new THREE.Color(col);
-      for (let i = 0; i < n.count; i++) { const k = n.getY(i) > 0.5 ? 1 : n.getY(i) < -0.5 ? 0.35 : 0.62 + 0.18 * n.getX(i); c.set([base.r * k, base.g * k, base.b * k], i * 3); }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+    // shading baked into vertex colours by face direction, so the boats sit in the scene's light without a light rig
+    const bake = (g: THREE.BufferGeometry, col: number | THREE.Color) => {
+      g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const n = g.getAttribute('normal'), c = new Float32Array(n.count * 3), base = new THREE.Color(col);
+      for (let i = 0; i < n.count; i++) { const k = n.getY(i) > 0.5 ? 1 : n.getY(i) < -0.5 ? 0.35 : 0.6 + 0.16 * n.getX(i) + 0.06 * n.getZ(i); c.set([base.r * k, base.g * k, base.b * k], i * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g;
     };
-    const mat = this.boatMat;
+    /** the plan of a tour boat: square-ish stern, straight sides, a fine bow */
+    const plan = (L: number, B: number, dx = 0) => { const s = new THREE.Shape(), hl = L / 2, hb = B / 2;
+      s.moveTo(dx - hl, -hb * 0.8); s.quadraticCurveTo(dx - hl, -hb, dx - hl + 1.6, -hb); s.lineTo(dx + hl * 0.2, -hb); s.quadraticCurveTo(dx + hl * 0.82, -hb * 0.92, dx + hl, 0);
+      s.quadraticCurveTo(dx + hl * 0.82, hb * 0.92, dx + hl * 0.2, hb); s.lineTo(dx - hl + 1.6, hb); s.quadraticCurveTo(dx - hl, hb, dx - hl, hb * 0.8); s.closePath(); return s; };
+    const ext = (sh: THREE.Shape, h: number, y0: number, col: number) => { const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 8 }); g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); return bake(g, col); };
+    const ring = (L: number, B: number, t: number, dx: number, h: number, y0: number, col: number) => { const o = plan(L, B, dx), hole = plan(L - 2 * t, B - 2 * t, dx); o.holes.push(new THREE.Path(hole.getPoints(16).reverse())); return ext(o, h, y0, col); };
+    const mat = this.boatMat, glass = this.winMat, L = 30, B = 9.6;
     const ll = (a: [number, number][]) => a.map(([la, lo]) => new THREE.Vector2(toX(lo), toZ(la)));
-    // Hornblower (red, Canadian dock) and Maid of the Mist (blue, US dock): out to the Horseshoe pool, a slow turn in the spray, back
-    const routes: { col: number; path: [number, number][]; phase: number }[] = [
-      { col: 0xc8342b, path: [[43.0873, -79.0731], [43.0848, -79.0741], [43.0822, -79.0752], [43.0803, -79.0762], [43.0796, -79.0758], [43.0801, -79.0749], [43.0822, -79.0745], [43.0848, -79.0735], [43.0873, -79.0731]], phase: 0 },
-      { col: 0x2f6fd0, path: [[43.0866, -79.0702], [43.0846, -79.0722], [43.0822, -79.0742], [43.0806, -79.0752], [43.0799, -79.0746], [43.0806, -79.0740], [43.0826, -79.0730], [43.0848, -79.0712], [43.0866, -79.0702]], phase: 0.45 },
+    // Niagara City Cruises (red ponchos, Canadian dock) and Maid of the Mist (blue, US dock): out to the Horseshoe basin, a slow turn in the spray, back
+    const routes = [
+      { name: 'Niagara City Cruises', operator: 'Niagara City Cruises · Canadian dock', dock: 'Canadian dock, below Clifton Hill', poncho: 0xd2342a, path: [[43.0873, -79.0731], [43.0848, -79.0741], [43.0822, -79.0752], [43.0803, -79.0762], [43.0796, -79.0758], [43.0801, -79.0749], [43.0822, -79.0745], [43.0848, -79.0735], [43.0873, -79.0731]] as [number, number][], phase: 0 },
+      { name: 'Maid of the Mist', operator: 'Maid of the Mist · US dock', dock: 'US dock, Prospect Point', poncho: 0x2f6fd0, path: [[43.0866, -79.0702], [43.0846, -79.0722], [43.0822, -79.0742], [43.0806, -79.0752], [43.0799, -79.0746], [43.0806, -79.0740], [43.0826, -79.0730], [43.0848, -79.0712], [43.0866, -79.0702]] as [number, number][], phase: 0.45 },
     ];
     for (const r of routes) {
-      const o = new THREE.Group();
-      o.add(new THREE.Mesh(shaded(8, 2.4, 26, 0xf2f2ee), mat)); const deck = new THREE.Mesh(shaded(7.4, 2.4, 20, 0xe8e8e4), mat); deck.position.y = 2.4; o.add(deck);
-      const crowd = new THREE.Mesh(shaded(7, 1.2, 18, r.col), mat); crowd.position.y = 4.2; o.add(crowd); // passengers in the boat's ponchos
+      const o = new THREE.Group(), add = (g: THREE.BufferGeometry, m: THREE.Material = mat) => { const x = new THREE.Mesh(g, m); o.add(x); return x; };
+      add(ext(plan(L, B), 2.3, -0.7, 0xf4f4f0)); add(ext(plan(L + 0.12, B + 0.12), 0.55, -0.75, 0x1d2f4a)); // hull and its navy waterline
+      add(ext(plan(L * 0.76, B * 0.9, -1.6), 2.5, 1.6, 0xf0f0ec)); add(ext(plan(L * 0.76 + 0.1, B * 0.9 + 0.1, -1.6), 1.05, 2.35, 0x1b2630), glass); // main cabin, windows
+      add(ext(plan(L * 0.8, B * 0.94, -1.4), 0.25, 4.1, 0xd8d8d4)); add(ring(L * 0.8, B * 0.94, 0.18, -1.4, 1.0, 4.35, 0xfafaf6)); // open upper deck and its rail
+      const wh = new THREE.BoxGeometry(4.2, 2.2, 5.2); wh.translate(L * 0.17, 5.45, 0); add(bake(wh, 0xf2f2ee)); const ww = new THREE.BoxGeometry(4.3, 0.8, 5.3); ww.translate(L * 0.17, 5.8, 0); add(bake(ww, 0x1b2630), glass); // wheelhouse
+      const mast = new THREE.CylinderGeometry(0.08, 0.08, 3.4, 5); mast.translate(L * 0.17, 8.2, 0); add(bake(mast, 0xdddddd));
+      // passengers in ponchos, mostly on the open deck and at the bow rail
+      const person = bake(new THREE.CylinderGeometry(0.26, 0.36, 1.45, 6).translate(0, 0.72, 0), r.poncho), N = 86, crowd = new THREE.InstancedMesh(person, mat, N), m4 = new THREE.Matrix4(); let rs = r.phase * 1e4 + 3;
+      const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < N; k++) { const bow = k > 72, x = bow ? L * 0.3 + rnd() * L * 0.12 : -L * 0.39 + rnd() * L * 0.5, w = bow ? B * 0.22 * (1 - (x - L * 0.3) / (L * 0.2)) : B * 0.4, y = bow ? 1.6 : 4.35; m4.makeRotationY(rnd() * 6.28).setPosition(x, y, (rnd() * 2 - 1) * w); crowd.setMatrixAt(k, m4); }
+      o.add(crowd);
+      // navigation lights: red to port, green to starboard, white on the mast
+      for (const [c, z, y, x] of [[0xff3a2e, -B / 2 + 0.3, 2, L * 0.17], [0x3cff7a, B / 2 - 0.3, 2, L * 0.17], [0xffffff, 0, 9.9, L * 0.17]] as [number, number, number, number][]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: c })); b.position.set(x, y, z); o.add(b); }
+      // the wake: a Kelvin V and the churned trail behind the stern
+      const wake = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: U.uTime, uSpeed: { value: 0 }, uLight: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `precision highp float; varying vec2 vUv; uniform float uTime,uSpeed,uLight;
+          float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+          void main(){ float x=1.-vUv.x, y=vUv.y*2.-1., arm=abs(abs(y)-x*.92-.06), q=n(vec2(x*18.+uTime*1.4,y*7.))*.6+n(vec2(x*41.+uTime*2.,y*17.))*.4;
+            float v=exp(-arm*arm*160.)*(1.-x)*(.55+.6*q), core=exp(-y*y/(.006+x*.05))*pow(1.-x,1.4)*(.5+.8*q), a=clamp((v+core)*uSpeed,0.,.85);
+            gl_FragColor=vec4(vec3(.93,.96,.97)*uLight,a); }` });
+      const wg = new THREE.PlaneGeometry(64, 30); wg.rotateX(-Math.PI / 2); wg.translate(-L / 2 - 30, 0.32, 0); const wm = new THREE.Mesh(wg, wake); wm.renderOrder = 6; o.add(wm);
       const path = ll(r.path), len = [0]; for (let i = 1; i < path.length; i++) len.push(len[i - 1] + path[i].distanceTo(path[i - 1]));
-      this.group.add(o); this.boats.push({ obj: o, path, len, total: len[len.length - 1], phase: r.phase });
+      this.group.add(o); this.boats.push({ obj: o, path, len, total: len[len.length - 1], phase: r.phase, name: r.name, operator: r.operator, dock: r.dock, trip: 0, along: 0, speed: 0, wake });
     }
+  }
+  /** The boat drawn under a screen point, if any (index), for picking. */
+  pickBoat(x: number, y: number, cam: THREE.Camera, W: number, H: number) {
+    if (!this.on) return -1; let best = -1, bd = 1e9; const p = new THREE.Vector3();
+    this.boats.forEach((b, i) => { p.copy(b.obj.position).setY(b.obj.position.y + 3).project(cam); if (p.z > 1) return; const sx = ((p.x + 1) / 2) * W, sy = ((1 - p.y) / 2) * H, r = Math.max(26, 30 / Math.max(1, this.en.mpp)), d = Math.hypot(sx - x, sy - y); if (d < r && d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  boatPos(i: number) { return this.boats[i]?.obj.position ?? null; }
+  boatInfo(i: number) {
+    const b = this.boats[i]; if (!b) return null; const f = b.along / b.total;
+    const now = b.trip <= 0 || b.trip >= 1 ? `At the dock, ${b.trip <= 0 ? 'boarding' : 'unloading'}` : f < 0.42 ? 'Heading up the gorge to the Horseshoe Falls' : f < 0.6 ? 'Holding in the Horseshoe Falls basin, in the spray' : 'Returning to the dock';
+    return { name: b.name, operator: b.operator, dock: b.dock, now, knots: b.speed / 0.5144, x: b.obj.position.x, z: b.obj.position.z };
   }
 
   private frame(dt: number) {
     const f = this.en.rig.focus, near = Math.hypot(f.x - CENTER.x, f.z - CENTER.y) < 14000 && this.en.rig.pose.dist < 30000;
     if (near !== this.on) { this.on = near; this.group.visible = near; if (near && !this.flowTex) this.buildFlow(); flow.uFlowBox.value.z = near ? FLOW_BOX[2] : 0; }
     if (!near) return;
-    const t = this.en.time, sun = U.uSunCol.value, sky = U.uSkyCol.value; this.boatMat.color.setScalar(Math.min(1, (sun.x + sun.y + sun.z) / 3 * 0.3 + (sky.x + sky.y + sky.z) / 3 * 0.9 + 0.08));
+    const t = this.en.time, sun = U.uSunCol.value, sky = U.uSkyCol.value; const lit = Math.min(1, (sun.x + sun.y + sun.z) / 3 * 0.3 + (sky.x + sky.y + sky.z) / 3 * 0.9 + 0.08); this.boatMat.color.setScalar(lit); const nt = U.uNight.value; this.winMat.color.setRGB(lit + nt * 5.2, lit + nt * 3.9, lit + nt * 2.4); // cabin lights at night
     // night: the falls are lit in slowly changing colours
-    const hue = (t / 40) % 1; this.illum.set(0.5 + 0.5 * Math.cos(6.283 * hue), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.67))).multiplyScalar(0.7);
+    const hue = (t / 40) % 1; this.illum.set(0.5 + 0.5 * Math.cos(6.283 * hue), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.33)), 0.5 + 0.5 * Math.cos(6.283 * (hue - 0.67))).multiplyScalar(0.62);
     this.mistStep(Math.min(dt, 0.1));
     for (const b of this.boats) {
       const cyc = 420, k = ((t / cyc + b.phase) % 1), trip = k < 0.12 ? 0 : k > 0.88 ? 1 : (k - 0.12) / 0.76; // at the dock, then the round trip
       const s = trip * b.total; let i = 1; while (i < b.len.length - 1 && b.len[i] < s) i++;
       const a = b.path[i - 1], c = b.path[i], u = (s - b.len[i - 1]) / Math.max(1e-3, b.len[i] - b.len[i - 1]);
       b.obj.position.set(a.x + (c.x - a.x) * u, LEVEL.gorge + 0.6 + Math.sin(t * 1.3 + b.phase * 9) * 0.25, a.y + (c.y - a.y) * u);
+      b.trip = trip; b.along = s; const moving = trip > 0 && trip < 1, tgt = moving ? b.total / (cyc * 0.76) : 0; b.speed += (tgt - b.speed) * Math.min(1, dt * 0.8); b.wake.uniforms.uSpeed.value = Math.min(1, b.speed / 3); b.wake.uniforms.uLight.value = lit;
       b.obj.rotation.set(Math.sin(t * 0.9 + b.phase) * 0.03, -Math.atan2(c.y - a.y, c.x - a.x), Math.sin(t * 1.1) * 0.02);
     }
   }
