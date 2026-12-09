@@ -11,7 +11,6 @@ on:
     branches: [main]
     paths: ['web/**', 'shared/**', 'server/**', 'deploy/city*.env', '.github/workflows/pages-live.yml']
 permissions: { contents: read, pages: write, id-token: write, actions: write }
-concurrency: { group: pages-live, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,6 +47,8 @@ jobs:
         with: { path: dist }
   deploy:
     needs: build
+    # only the publish step is serialised, so the refresh timer below never holds up a deploy
+    concurrency: { group: pages-deploy, cancel-in-progress: false }
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
