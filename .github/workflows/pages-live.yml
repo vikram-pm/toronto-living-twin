@@ -1,6 +1,8 @@
 # The live demo on GitHub Pages: https://vikram-pm.github.io/toronto-living-twin/
 # No server and no Mac: the app is built static, the baked city ships beside it, and the live layers come from a
 # snapshot. Every 30 minutes this job runs the data collectors for two minutes, saves what they gathered, and redeploys.
+# GitHub's cron has never fired in this repository, so each refresh run also starts the next one ~30 minutes later
+# (only refresh runs chain; a push deploys once). To stop it, disable this workflow in the Actions tab.
 name: Live demo on GitHub Pages
 on:
   workflow_dispatch:
@@ -8,7 +10,7 @@ on:
   push:
     branches: [main]
     paths: ['web/**', 'shared/**', 'server/**', 'deploy/city*.env', '.github/workflows/pages-live.yml']
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read, pages: write, id-token: write, actions: write }
 concurrency: { group: pages-live, cancel-in-progress: false }
 jobs:
   build:
@@ -51,3 +53,12 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  next:
+    # keep the 30-minute refresh going: wait, then start the next refresh run
+    if: github.event_name != 'push'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: sleep 1500 && gh workflow run pages-live.yml --ref main -R "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }
