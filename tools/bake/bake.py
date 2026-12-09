@@ -1,4 +1,4 @@
-"""Bake the city (Toronto; originally Greater Boston) into quantized binary tiles for the renderer.
+"""Bake the city (Toronto and Niagara Falls) into quantized binary tiles for the renderer.
 
   web/public/city/
     meta.json                     frame constants, tile list, labels, places
@@ -33,7 +33,7 @@ import duckdb
 con = duckdb.connect()
 ov = con.execute(f"select subtype, class, name, is_salt, wkb from '{GEO}/overture/water.parquet' where subtype not in ('physical','human_made')").fetchall()
 # Toronto: Lake Ontario plays the part of the sea. Heights are relative to the lake (see fill_dtm.py DATUM),
-# so the lake surface sits near 0 m like Boston Harbor does. Clip it: the whole lake is 19,000 km².
+# so the lake surface sits near 0 m. Clip it: the whole lake is 19,000 km².
 SEA_NAMES = {'Lake Ontario'}
 CLIP = box(X0 - 8000, N0 - 8000, X1 + 8000, N1 + 8000)
 def _fix(g): return g if g.is_valid else g.buffer(0)
@@ -425,9 +425,9 @@ HOODS = []
 for f in hoods['features']:
     g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0); HOODS.append((f['properties'].get('name') or f['properties'].get('Name') or f['properties'].get('neighborhood') or '?', g))
 if not HOODS: HOODS = [('Downtown', box(X0, N0, X1, N1))]  # Toronto: no neighbourhood file yet; one style zone
-HTREE = STRtree([g for _, g in HOODS]); BOSTON = shapely.union_all([g for _, g in HOODS]); shapely.prepare(BOSTON)
+HTREE = STRtree([g for _, g in HOODS]); CITY = shapely.union_all([g for _, g in HOODS]); shapely.prepare(CITY)
 BRICK = {'Back Bay', 'South End', 'Beacon Hill', 'North End', 'Charlestown', 'Bay Village', 'Leather District', 'Chinatown', 'Fenway', 'Longwood', 'Mission Hill', 'West End'}
-I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if os.path.exists(GEO + '/i3s_tiles.pkl') else {}  # Boston's official model; none for Toronto
+I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb')) if os.path.exists(GEO + '/i3s_tiles.pkl') else {}
 camb = json.load(open(GEO + '/misc/cambridge_buildings.geojson')) if os.path.exists(GEO + '/misc/cambridge_buildings.geojson') else {'features': []}
 CB = []
 for f in camb['features']:
@@ -491,8 +491,7 @@ def style(hood, h, area, cls, sub, rnd):
         return 'glass' if h > 60 and rnd < .4 else ('brick' if rnd < .5 else 'civic')
     if h > 70: return 'glass' if rnd < .62 else ('concrete' if rnd < .8 else 'stone')
     if h > 28: return 'brick' if (hood in BRICK and rnd < .55) else ('modern' if rnd < .45 else 'concrete' if rnd < .65 else 'brick' if rnd < .85 else 'glass')
-    if hood in ('South Boston Waterfront',): return 'modern' if rnd < .6 else 'glass' if rnd < .8 else 'brick'
-    if hood in BRICK: return 'brownstone' if (hood in ('Back Bay', 'South End') and rnd < .35) else ('brick' if rnd < .93 else 'stone')
+    if hood in BRICK: return 'brick' if rnd < .93 else 'stone'
     if hood == 'Downtown': return 'stone' if rnd < .45 else 'brick' if rnd < .8 else 'concrete'
     if h < 14.5 and area < 420: return 'wood' if rnd < .9 else 'brick'
     if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'brick'
@@ -500,13 +499,8 @@ def style(hood, h, area, cls, sub, rnd):
 # Named landmarks in the City's model get the material they are known for. (pattern, style, tint)
 # tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
-    (r'john hancock tower', 'glass', 2), (r'^1 dalton|millennium tower|115 winthrop square', 'glass', 0), (r'prudential redevelopment', 'modern', 0),
-    (r'^state house$', 'brick', 1), (r'old north church|park street church', 'brick', 3), (r'custom house$|^60 state st|^1 lincoln st|^100 federal st|boston public library|quincy market|christian science church|south station|museum of fine arts', 'stone', 0),
-    (r'trinity church|old south church', 'brownstone', 0),
-    # Toronto
     (r'^cn tower', 'structure', 9), (r'rogers centre', 'structure', 9), (r'toronto-dominion|td centre|td bank tower|royal bank plaza|rbc plaza', 'glass', 2),
-    (r'first canadian place|commerce court', 'stone', 0), (r'union station|old city hall|fairmont royal york|royal york', 'stone', 0), (r'toronto city hall|^city hall', 'concrete', 0), (r'faneuil hall|old state house|symphony hall|rowes wharf|old south meeting house|old city hall', 'brick', 0),
-    (r'^city hall$|john f\. kennedy building|^28 state st', 'concrete', 0), (r'fenway park', 'industrial', 5), (r'citgo sign', 'modern', 6), (r'zakim', 'structure', 9)]]
+    (r'first canadian place|commerce court', 'stone', 0), (r'union station|old city hall|fairmont royal york|royal york', 'stone', 0), (r'toronto city hall|^city hall', 'concrete', 0)]]
 def landmark(nm):
     for rx, sty, tint in LANDMARKS:
         if rx.search(nm or ''): return sty, tint

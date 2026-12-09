@@ -7,7 +7,7 @@
    Add `--full` for more samples. `npm run typecheck` must stay clean.
 
 See `server/src/adapters/transit/mbta-vehicles.ts` for a complete example and `server/src/core/adapter.ts` for the contract
-and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `bostonTime`, `distM`, `bearing`…).
+and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `torontoTime`, `distM`, `bearing`…).
 
 ## Rules
 
@@ -24,7 +24,7 @@ and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `bostonTim
 - Privacy: no personal information; `redact()` any public-written free text, or better, do not publish it.
   Sensitive incidents (crime, fire, EMS) are delayed and generalized to roughly block/neighborhood level; nothing medical.
 - Keep `props` small and display-ready: short keys, human-readable values. Plain text only, no HTML.
-- Clip to Greater Boston (`inBounds`) unless it is sky/sea context.
+- Clip to the twin's area (`inBounds`) unless it is sky/sea context.
 - Titles are sentence case, concise, and specific: "Orange Line: delays of about 15 minutes", not "ALERT: DELAY".
 - Keep each adapter's live payload bounded (hundreds of items, not tens of thousands). Aggregate or window if necessary.
 

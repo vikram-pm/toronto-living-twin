@@ -155,7 +155,7 @@
     "class": "near-real-time",
     "status": "integrated",
     "tested": null,
-    "limitations": "Official AQI is area-wide; concentrations are modelled. No open pollen source for Boston was found. Retargeted to Toronto; not yet re-tested.",
+    "limitations": "Official AQI is area-wide; concentrations are modelled. No open pollen source was found for Toronto; not yet re-tested.",
     "adapter": "server/src/adapters/env/weather.ts"
   },
   {
@@ -218,7 +218,7 @@
     "class": "live",
     "status": "needs-key",
     "tested": null,
-    "limitations": "aisstream.io has announced that it shuts down on 31 December 2026; Open Waters AIS replaces it here. Real coverage of Boston Harbor is unverified until a key is present and depends on volunteers. Ship class comes from AIS type codes; \"container\" is inferred from operator name and length. Small private boats are drawn without name or number. Retargeted to Toronto; not yet re-tested.",
+    "limitations": "aisstream.io has announced that it shuts down on 31 December 2026; Open Waters AIS replaces it here. Real coverage of Toronto Harbour is unverified until a key is present and depends on volunteers. Ship class comes from AIS type codes; \"container\" is inferred from operator name and length. Small private boats are drawn without name or number. Retargeted to Toronto; not yet re-tested.",
     "adapter": "aisstream",
     "activation": "AISSTREAM_API_KEY (free at aisstream.io)"
   },

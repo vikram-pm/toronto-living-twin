@@ -41,7 +41,7 @@ async function snapshot(ctx: AdapterContext): Promise<{ list: Ac[]; now: number;
   throw st.fiError ?? new Error('no aircraft provider available');
 }
 
-/** Aircraft around Boston from community ADS-B receivers: adsb.fi, falling back to adsb.lol. */
+/** Aircraft around Toronto from community ADS-B receivers: adsb.fi, falling back to adsb.lol. */
 export default defineAdapter({
   id: 'aircraft',
   intervalMs: 5000,

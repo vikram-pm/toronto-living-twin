@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "A living, real-time 3D twin of downtown Toronto (adapted from Living Boston).",
+  "description": "A living, real-time 3D twin of downtown Toronto.",
   "engines": {
     "node": ">=20"
   },

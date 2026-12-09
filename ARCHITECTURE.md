@@ -19,7 +19,7 @@
 
 ## Bake (`tools/bake`, Python)
 
-1. `osm_extract` reads the OSM extract. `i3s_split` decodes Boston's official scene layer, welds, drops bottoms and duplicates.
+1. `osm_extract` reads the OSM extract. Building footprints and heights come from OSM and Overture.
 2. `rasters` and `fill_dtm` mosaic LiDAR height-above-ground (2 m) and ground (10 m), filling gaps with Terrarium.
 3. `bake` emits tiles, 18 processes, 5 minutes:
    - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
@@ -81,8 +81,7 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## What is not observed
 
-Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species, roof pitch of small houses outside
-Boston, and lane counts where OSM has none. These are representative and never presented as data.
+Cars on streets (labeled simulated), window lights, street-lamp pools, tree species, roof pitch of small houses, and lane counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
 

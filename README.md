@@ -1,11 +1,11 @@
-# Living Toronto — a live 3D twin of downtown Toronto
+# Digital Twin — Toronto & Niagara Falls
 
-A real-time, three-dimensional miniature of downtown Toronto in the browser. TTC streetcars and buses, aircraft and ships move where
-they really are; the sun, weather and Lake Ontario's level follow the real ones.
+A live 3D twin of Toronto and Niagara Falls in the browser, for climate risk and disaster response: flood exposure on a sample
+mortgage book, disaster drills with real physics, and the live city (TTC, aircraft, ships, weather, Lake Ontario's level).
 
-A portfolio project by Vikram Seenivasan, adapted from [Living Boston](https://github.com/RealMithrandir/living-boston)
-(MIT, © its author). The renderer, server and adapter framework are theirs; the Toronto city bake, data adapters and flood/collateral
-layer are this project's. The original README is in [docs/UPSTREAM_README.md](docs/UPSTREAM_README.md).
+Live demo: https://vikram-pm.github.io/toronto-living-twin/ · case study: https://vikram-pm.github.io/toronto-living-twin/case-study/
+
+A personal portfolio project by Vikram Seenivasan. MIT licensed; see [LICENSE](LICENSE).
 
 ## Live sources (Phase 1)
 
@@ -20,8 +20,7 @@ layer are this project's. The original README is in [docs/UPSTREAM_README.md](do
 | Aircraft | adsb.fi / adsb.lol | `air/aircraft.ts` |
 | Ships | AISStream (free key: `AISSTREAM_API_KEY`) | `sea/ais.ts` |
 
-Cars and pedestrians have no live position feeds; when added they will be simulated from City of Toronto counts and labelled so.
-Boston-only adapters are kept for reference in `server/archive-boston/` and are not loaded.
+Street cars have no live position feeds; they are simulated on the real road network and labelled so.
 
 ## Run it
 

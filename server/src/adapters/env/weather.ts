@@ -1,4 +1,4 @@
-import { defineAdapter, ts, bostonTime, bostonDate, MPS_PER_KNOT } from '../../core/adapter.ts';
+import { defineAdapter, ts, torontoTime, torontoDate, MPS_PER_KNOT } from '../../core/adapter.ts';
 import { CENTER } from '../../../../shared/model.ts';
 
 const OM = 'https://api.open-meteo.com/v1/forecast?latitude=43.6487&longitude=-79.3817&wind_speed_unit=ms&timeformat=unixtime&timezone=America%2FToronto';
@@ -123,35 +123,11 @@ const forecast = defineAdapter({
     if (!hourly.length) throw new Error('forecast has no future hours');
     const days = new Map<string, any>();
     for (let i = 0; i < d.daily.time.length; i++) {
-      const date = bostonDate(d.daily.time[i] * 1000 + 6 * 3600e3); if (date >= bostonDate(now)) continue;
+      const date = torontoDate(d.daily.time[i] * 1000 + 6 * 3600e3); if (date >= torontoDate(now)) continue;
       days.set(date, { date, minC: d.daily.temperature_2m_min[i], maxC: d.daily.temperature_2m_max[i], precipMm: d.daily.precipitation_sum[i], snowMm: r(d.daily.snowfall_sum[i] * 10), source: 'Open-Meteo' });
     }
     const climate: string | undefined = undefined; // RCC-ACIS is US-only
     ctx.env('forecast', { hourly, historyDays: [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-10), sources: ['Open-Meteo', climate].filter(Boolean) }, now, 'estimated');
-  },
-});
-
-/** Logan daily normals and records give "today is N° above normal" its baseline. */
-const normals = defineAdapter({
-  id: 'climate-normals',
-  intervalMs: 12 * 3600e3,
-  async poll(ctx) {
-    const day = bostonDate(), md = day.slice(5);
-    const q = (elems: unknown, extra: object) => ctx.json('https://data.rcc-acis.org/StnData?params=' + encodeURIComponent(JSON.stringify({ sid: 'BOSthr 9', elems, ...extra })), { timeoutMs: 40000 });
-    const n = await q([{ name: 'maxt', normal: '1' }, { name: 'mint', normal: '1' }, { name: 'pcpn', normal: '1' }, { name: 'snow', normal: '1' }], { sdate: day, edate: day });
-    const smry = { reduce: 'max', add: 'date' }, low = { reduce: 'min', add: 'date' };
-    const rec = await q([
-      { name: 'maxt', interval: [1, 0, 0], duration: 1, smry, smry_only: 1 }, { name: 'mint', interval: [1, 0, 0], duration: 1, smry: low, smry_only: 1 },
-      { name: 'snow', interval: [1, 0, 0], duration: 1, smry, smry_only: 1 },
-    ], { sdate: '1872-' + md, edate: `${+day.slice(0, 4) - 1}-${md}` });
-    const c = (f: any) => (/^-?[\d.]+$/.test(String(f)) ? r((+f - 32) / 1.8) : undefined), y = (d: any) => (d ? +String(d).slice(0, 4) : undefined);
-    const [, nx, nn, np, ns] = n.data[0], [hi, lo, sn] = rec.smry ?? [];
-    ctx.env('normals', clean({
-      date: day, station: 'Boston (NWS climate record since 1872)', highC: c(nx), lowC: c(nn),
-      precipMm: np === 'M' ? undefined : r(+np * 25.4), snowMm: ns === 'M' ? undefined : r(+ns * 25.4),
-      recordHighC: c(hi?.[0]), recordHighYear: y(hi?.[1]), recordLowC: c(lo?.[0]), recordLowYear: y(lo?.[1]),
-      recordSnowMm: sn?.[0] > 0 ? r(+sn[0] * 25.4) : undefined, recordSnowYear: sn?.[0] > 0 ? y(sn[1]) : undefined,
-    }), bostonTime(day + ' 00:00')!, 'historical');
   },
 });
 
@@ -169,7 +145,7 @@ const air = defineAdapter({
     let aqi = c.us_aqi, pm25Aqi: number | undefined, category = cat(aqi);
     if (stations.length) {
       const top = stations.reduce((m, x) => (x.aqi > m.aqi ? x : m));
-      aqi = top.aqi; category = top.category; pm25Aqi = stations.find((x) => x.pollutant === 'PM2.5')?.aqi; source = 'EPA AirNow (Boston Metro), with CAMS model concentrations via Open-Meteo'; basis = 'observed'; t = top.t;
+      aqi = top.aqi; category = top.category; pm25Aqi = stations.find((x) => x.pollutant === 'PM2.5')?.aqi; source = 'Station readings, with CAMS model concentrations via Open-Meteo'; basis = 'observed'; t = top.t;
     }
     ctx.env('air', clean({ aqi, category, pm25: c.pm2_5, pm10: c.pm10, ozone: c.ozone, no2: c.nitrogen_dioxide, pm25Aqi, dust: c.dust, aod: c.aerosol_optical_depth, unit: 'µg/m³', stations, sources: [source] }), t, basis);
     const max = Math.max(...(d.hourly?.uv_index ?? []).filter((v: any) => v != null));
@@ -200,5 +176,4 @@ const radar = defineAdapter({
   },
 });
 
-// climate-normals (NWS RCC-ACIS, US stations only) is not used for Toronto.
 export default [weather, forecast, air, radar];

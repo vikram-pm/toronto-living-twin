@@ -80,26 +80,26 @@ export function ts(v: unknown): number | undefined {
 }
 
 /** Epoch ms for a wall-clock time in America/Toronto ("2026-11-30 19:05" / "2026-11-30T19:05:00"). */
-export function bostonTime(s: string): number | undefined {
+export function torontoTime(s: string): number | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim());
   if (!m) return undefined;
   const utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
   let guess = utc;
-  for (let i = 0; i < 2; i++) guess = utc - bostonOffsetMs(guess);
+  for (let i = 0; i < 2; i++) guess = utc - torontoOffsetMs(guess);
   return guess;
 }
 const fmt = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
-export function bostonOffsetMs(t: number): number {
+export function torontoOffsetMs(t: number): number {
   const p: Record<string, string> = {};
   for (const { type, value } of fmt.formatToParts(new Date(t))) p[type] = value;
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
 }
-/** YYYY-MM-DD in Toronto. (Helper names kept from Living Boston.) */
-export function bostonDate(t = Date.now()): string {
-  return new Date(t + bostonOffsetMs(t)).toISOString().slice(0, 10);
+/** YYYY-MM-DD in Toronto. */
+export function torontoDate(t = Date.now()): string {
+  return new Date(t + torontoOffsetMs(t)).toISOString().slice(0, 10);
 }
 
 /** Strip tags/entities and collapse whitespace. */
@@ -161,7 +161,7 @@ export function ical(text: string): { summary: string; description: string; loca
   const time = (key: string, v: string) => {
     const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v); if (!m) return undefined;
     if (m[7]) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-    return bostonTime(`${m[1]}-${m[2]}-${m[3]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`);
+    return torontoTime(`${m[1]}-${m[2]}-${m[3]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`);
   };
   for (const l of lines) {
     if (l === 'BEGIN:VEVENT') { cur = { summary: '', description: '', location: '', url: '', uid: '' }; continue; }
