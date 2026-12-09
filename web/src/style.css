@@ -183,6 +183,6 @@ body:not(.side-closed) .card,body:not(.side-closed) .tbar{left:calc(50% + 192px)
 /* the map toolbar's own popover: Places, Layers, Time, Settings, About open here, under the toolbar, whether or not the side panel is shown */
 .pop{position:fixed;top:60px;right:12px;width:360px;max-height:calc(100vh - 180px);overflow:auto;border-radius:16px;background:var(--glass);backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);box-shadow:var(--edge),var(--lift);z-index:6;transform-origin:top right;animation:popin .16s ease-out}
 .pop[hidden]{display:none}
-.pop .drawer{padding:16px 20px 20px}
+.pop .drawer{position:static;inset:auto;width:auto;height:auto;max-height:none;transform:none;opacity:1;padding:16px 20px 20px}
 @keyframes popin{from{opacity:0;transform:translateY(-4px) scale(.98)}}
 @media(max-width:760px){.pop{left:10px;right:10px;width:auto;top:56px;max-height:52vh}}
