@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
-import type { RoadRun } from '../engine/roads.ts';
+import { DECK_RUNS, type RoadRun } from '../engine/roads.ts';
 import { Batch, MODELS } from './models.ts';
 import type { Live } from './store.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
@@ -66,7 +66,7 @@ export class Traffic {
     this.dt = Math.min(0.2, dt); if (live) this.conditions(live);
     const f = this.en.rig.focus, dist = this.en.rig.pose.dist, active = this.on && dist < 3200, R = Math.min(1700, Math.max(380, dist * 1.15));
     (U as any).uCar3D.value.set(f.x, f.z, active ? R : 0); this.count = 0;
-    if (active) { const t = U.uTime.value, den0 = U.uTraffic.value; for (const rt of this.en.city.roads.values()) { if (Math.abs(rt.cx - f.x) > R + 720 || Math.abs(rt.cz - f.z) > R + 720) continue; for (const r of rt.runs) if (r.x1 > f.x - R && r.x0 < f.x + R && r.z1 > f.z - R && r.z0 < f.z + R) this.run(r, t, den0, f.x, f.z, R); if (this.count > 7000) break; } }
+    if (active) { const t = U.uTime.value, den0 = U.uTraffic.value; for (const rt of this.en.city.roads.values()) { if (Math.abs(rt.cx - f.x) > R + 720 || Math.abs(rt.cz - f.z) > R + 720) continue; for (const r of rt.runs) if (r.x1 > f.x - R && r.x0 < f.x + R && r.z1 > f.z - R && r.z0 < f.z + R) this.run(r, t, den0, f.x, f.z, R); if (this.count > 7000) break; } for (const r of DECK_RUNS) if (r.x1 > f.x - R && r.x0 < f.x + R && r.z1 > f.z - R && r.z0 < f.z + R) this.run(r, t, den0, f.x, f.z, R); }
     for (const b of this.batch.values()) b.flush();
   }
 

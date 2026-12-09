@@ -7,6 +7,13 @@ export interface RoadRun {
   x0: number; z0: number; x1: number; z1: number;
 }
 export interface RoadTile { cx: number; cz: number; runs: RoadRun[] }
+/** Lanes on modelled bridge decks the bake has no road for (the Rainbow Bridge across the gorge), driven like any baked street. */
+export const DECK_RUNS: RoadRun[] = [];
+/** A straight two-way street from a to b at height y: `lanes` in total, `w` metres kerb to kerb. */
+export function straightRun(ax: number, az: number, bx: number, bz: number, y: number, w: number, lanes: number, mat = 31): RoadRun {
+  const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / 10) + 1), ux = (bx - ax) / L, uz = (bz - az) / L, f = (g: (i: number) => number) => Float32Array.from({ length: n }, (_, i) => g(i));
+  return { mat, info: lanes & 15, w, n, x: f((i) => ax + (ux * L * i) / (n - 1)), y: f(() => y), z: f((i) => az + (uz * L * i) / (n - 1)), s: f((i) => (L * i) / (n - 1)), rx: f(() => -uz), rz: f(() => ux), x0: Math.min(ax, bx), z0: Math.min(az, bz), x1: Math.max(ax, bx), z1: Math.max(az, bz) };
+}
 
 export function roadRuns(p: Int16Array, a: Uint8Array, cx: number, cz: number): RoadRun[] {
   const N = a.length / 4, out: RoadRun[] = []; let pts: number[][] = [], key = -1, prev = -10, lastS = 0;
